@@ -21,6 +21,8 @@ import com.sosauce.cinnamon.features.phone.data.repository.CallLogsRepository
 import com.sosauce.cinnamon.features.incall.CallLauncher
 import com.sosauce.cinnamon.features.incall.LaunchCallResult
 import com.sosauce.cinnamon.features.phone.domain.CuteCallLog
+import com.sosauce.cinnamon.features.phone.domain.CallConfirmation
+import com.sosauce.cinnamon.features.phone.domain.CallTrigger
 import com.sosauce.cinnamon.features.phone.domain.SimChoice
 import com.sosauce.cinnamon.features.phone.domain.SimPickerState
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +60,7 @@ class CallLogsViewModel(
     private val _events = Channel<CallLogsEvent>()
     val events = _events.receiveAsFlow()
 
+    val callConfirmation = CallConfirmation()
     private val _simPicker = MutableStateFlow<SimPickerState?>(null)
     val simPicker = _simPicker.asStateFlow()
 
@@ -228,7 +231,11 @@ class CallLogsViewModel(
 
             is CallLogsAction.CallNumber -> {
                 viewModelScope.launch {
-                    when (val result = callLauncher.launchCall(action.number)) {
+                    when (val result = callLauncher.launchCall(
+                        action.number,
+                        confirmation = callConfirmation,
+                        trigger = action.trigger
+                    )) {
                         LaunchCallResult.NotAllowed -> _events.send(CallLogsEvent.RequestDefaultDialer)
                         is LaunchCallResult.NeedsSimSelection -> _simPicker.update {
                             SimPickerState(action.number, result.choices)
@@ -306,7 +313,7 @@ sealed interface CallLogsAction {
     data class ShowGroupedCalls(val startRow: Int, val count: Int) : CallLogsAction
     data object DismissGroupedCalls : CallLogsAction
     data class DefaultDialerChanged(val isDefault: Boolean) : CallLogsAction
-    data class CallNumber(val number: String) : CallLogsAction
+    data class CallNumber(val number: String, val trigger: CallTrigger = CallTrigger.EXPLICIT) : CallLogsAction
     data class PickSim(val sim: SimChoice) : CallLogsAction
     data object DismissSimPicker : CallLogsAction
 }

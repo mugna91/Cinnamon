@@ -19,6 +19,8 @@ import com.sosauce.cinnamon.features.contacts.data.repository.ContactsRepository
 import com.sosauce.cinnamon.features.contacts.domain.CuteContact
 import com.sosauce.cinnamon.features.contacts.domain.CuteContactDetails
 import com.sosauce.cinnamon.features.contacts.domain.CuteRawContact
+import com.sosauce.cinnamon.features.phone.domain.CallConfirmation
+import com.sosauce.cinnamon.features.phone.domain.CallTrigger
 import com.sosauce.cinnamon.features.phone.domain.SimChoice
 import com.sosauce.cinnamon.features.phone.domain.SimPickerState
 import kotlinx.coroutines.CancellationException
@@ -53,6 +55,7 @@ class ContactDetailsViewModel(
     private val _events = Channel<ContactDetailsEvent>()
     val events = _events.receiveAsFlow()
 
+    val callConfirmation = CallConfirmation()
     private val _simPicker = MutableStateFlow<SimPickerState?>(null)
     val simPicker = _simPicker.asStateFlow()
 
@@ -196,7 +199,11 @@ class ContactDetailsViewModel(
 
             is ContactDetailsAction.CallNumber -> {
                 viewModelScope.launch {
-                    when (val result = callLauncher.launchCall(action.number)) {
+                    when (val result = callLauncher.launchCall(
+                        action.number,
+                        confirmation = callConfirmation,
+                        trigger = action.trigger
+                    )) {
                         LaunchCallResult.NotAllowed -> _events.send(ContactDetailsEvent.RequestDefaultDialer)
                         is LaunchCallResult.NeedsSimSelection -> _simPicker.update {
                             SimPickerState(action.number, result.choices)
@@ -277,7 +284,7 @@ sealed interface ContactDetailsAction {
     data object DeleteContact : ContactDetailsAction
     data class BlockContact(val emailsToo: Boolean) : ContactDetailsAction
     data class Unblock(val value: String) : ContactDetailsAction
-    data class CallNumber(val number: String) : ContactDetailsAction
+    data class CallNumber(val number: String, val trigger: CallTrigger = CallTrigger.EXPLICIT) : ContactDetailsAction
     data class SetDefaultNumber(val number: String) : ContactDetailsAction
     data class PickSim(val sim: SimChoice) : ContactDetailsAction
     data object DismissSimPicker : ContactDetailsAction
