@@ -38,6 +38,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import com.sosauce.cinnamon.R
 import com.sosauce.cinnamon.core.datastore.rememberInitialScreenBlocking
 import com.sosauce.cinnamon.core.ui.ChatColor
+import com.sosauce.cinnamon.core.ui.components.dialogs.CallConfirmationDialog
 import com.sosauce.cinnamon.core.ui.components.dialogs.SimPickerDialog
 import com.sosauce.cinnamon.core.ui.navBackTransition
 import com.sosauce.cinnamon.core.ui.navForwardTransition
@@ -188,6 +189,7 @@ fun Nav(
                             )
                         }
 
+                        CallConfirmationDialog(viewModel.callConfirmation)
                         val simPicker by viewModel.simPicker.collectAsStateWithLifecycle()
                         simPicker?.let { picker ->
                             SimPickerDialog(
@@ -260,6 +262,7 @@ fun Nav(
                             }
                         }
 
+                        CallConfirmationDialog(viewModel.callConfirmation)
                         val simPicker by viewModel.simPicker.collectAsStateWithLifecycle()
                         simPicker?.let { picker ->
                             SimPickerDialog(
@@ -288,6 +291,7 @@ fun Nav(
                             }
                         }
 
+                        CallConfirmationDialog(viewModel.callConfirmation)
                         val simPicker by viewModel.simPicker.collectAsStateWithLifecycle()
                         simPicker?.let { picker ->
                             SimPickerDialog(
@@ -337,6 +341,7 @@ fun Nav(
                             }
                         }
 
+                        CallConfirmationDialog(viewModel.callConfirmation)
                         val simPicker by viewModel.simPicker.collectAsStateWithLifecycle()
                         simPicker?.let { picker ->
                             SimPickerDialog(
@@ -399,6 +404,7 @@ fun Nav(
                             ChatColor.color = state.settings.color
                             onRetire { ChatColor.color = null }
                         }
+                        CallConfirmationDialog(viewModel.callConfirmation)
                         val simPicker by viewModel.simPicker.collectAsStateWithLifecycle()
                         simPicker?.let { picker ->
                             SimPickerDialog(
@@ -450,6 +456,7 @@ fun Nav(
                             }
                         }
 
+                        CallConfirmationDialog(viewModel.callConfirmation)
                         val simPicker by viewModel.simPicker.collectAsStateWithLifecycle()
                         simPicker?.let { picker ->
                             SimPickerDialog(
@@ -502,6 +509,7 @@ fun Nav(
                             }
                         }
 
+                        CallConfirmationDialog(viewModel.callConfirmation)
                         val simPicker by viewModel.simPicker.collectAsStateWithLifecycle()
                         simPicker?.let { picker ->
                             SimPickerDialog(
@@ -555,6 +563,7 @@ fun Nav(
                             }
                         }
 
+                        CallConfirmationDialog(viewModel.callConfirmation)
                         val simPicker by viewModel.simPicker.collectAsStateWithLifecycle()
                         simPicker?.let { picker ->
                             SimPickerDialog(
