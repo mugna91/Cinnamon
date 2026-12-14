@@ -58,6 +58,7 @@ import com.sosauce.cinnamon.core.utils.rememberSelectState
 import com.sosauce.cinnamon.core.utils.selectedAsState
 import com.sosauce.cinnamon.core.utils.selfAlignHorizontally
 import com.sosauce.cinnamon.features.phone.domain.CallPresentation
+import com.sosauce.cinnamon.features.phone.domain.CallTrigger
 import com.sosauce.cinnamon.features.phone.domain.CuteCallLog
 import com.sosauce.cinnamon.setup.SetupDefaultDialerScreen
 import com.sosauce.nekobites.components.LoadingBox
@@ -303,7 +304,9 @@ fun SharedTransitionScope.CallLogsScreen(
                                                 sweetSelectState.toggle(callLog)
                                             } else {
                                                 if (callLog.presentation == CallPresentation.ALLOWED) {
-                                                    onHandleCallLogsActions(CallLogsAction.CallNumber(callLog.number))
+                                                    onHandleCallLogsActions(
+                                                        CallLogsAction.CallNumber(callLog.number, CallTrigger.IMPLICIT)
+                                                    )
                                                 }
                                             }
                                         },
