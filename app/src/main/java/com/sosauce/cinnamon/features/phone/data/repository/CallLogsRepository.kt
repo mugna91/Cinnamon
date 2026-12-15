@@ -126,7 +126,6 @@ class CallLogsRepository(
             cursor.getString(columns.subId)?.let { accountSubIds[it] ?: it.toIntOrNull() } ?: 0
 
         val needsName = cachedName.isEmpty()
-        val needsPhoto = photo.isNullOrEmpty()
 
         var resolvedName: String? = null
         var resolvedPhoto: String? = null
@@ -145,7 +144,8 @@ class CallLogsRepository(
             isContact = lookupName != null
 
             if (needsName) resolvedName = lookupName
-            if (needsPhoto) resolvedPhoto = lookupPhoto
+            // The call log's cached photo is often missing or outdated, the contact's is right
+            resolvedPhoto = lookupPhoto
         }
         val sim = sims[subId]
 
@@ -159,7 +159,7 @@ class CallLogsRepository(
             location = location,
             presentation = presentation,
             type = callType,
-            photo = if (!photo.isNullOrEmpty()) photo else resolvedPhoto,
+            photo = resolvedPhoto ?: photo?.takeIf { it.isNotEmpty() },
             sim = sim
         )
     }
