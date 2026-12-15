@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -63,6 +64,9 @@ class CallLogsViewModel(
     private val filter = MutableStateFlow(CallLogsFilter.ALL)
 
     private val advancedFilter = MutableStateFlow(AdvancedCallLogsFilter())
+
+    // Every call of the group being looked at, null when none is
+    private val groupedCalls = MutableStateFlow<List<CuteCallLog>?>(null)
 
 
     // Assumed until the screen says otherwise. Observing/querying the call log only works as the
@@ -153,7 +157,7 @@ class CallLogsViewModel(
                 pagingSourceFactory = factory
             ).flow.map { pagingData ->
                 pagingData
-                    .map { CallLogsListItem.Log(it.log, it.count) }
+                    .map { CallLogsListItem.Log(it.log, it.count, it.startRow) }
                     .insertSeparators { before, after ->
                         val next = after?.log ?: return@insertSeparators null
 
@@ -182,13 +186,15 @@ class CallLogsViewModel(
         filter,
         searchQuery,
         callLogsLoaded,
-        advancedFilter
-    ) { filter, query, loaded, advanced ->
+        advancedFilter,
+        groupedCalls
+    ) { filter, query, loaded, advanced, grouped ->
         CallLogsState(
             isLoading = !loaded,
             filter = filter,
             isSearching = query.isNotEmpty() || advanced.isActive,
-            advancedFilter = advanced
+            advancedFilter = advanced,
+            groupedCalls = grouped
         )
     }.stateIn(
         viewModelScope,
@@ -204,7 +210,21 @@ class CallLogsViewModel(
             is CallLogsAction.DefaultDialerChanged -> isDefaultDialer.value = action.isDefault
             is CallLogsAction.DeleteLogs -> viewModelScope.launch(Dispatchers.IO) {
                 callLogsRepository.deleteCallLog(action.ids)
+                groupedCalls.update { calls -> calls?.filterNot { it.id in action.ids }?.ifEmpty { null } }
             }
+
+            // Same query and order as the list, one row per call from where the group starts
+            is CallLogsAction.ShowGroupedCalls -> viewModelScope.launch {
+                groupedCalls.value = callLogsRepository.getCallLogsPage(
+                    selection = selection.first(),
+                    newestFirst = userPreferences.sortLogsAscending.first(),
+                    groupSubsequent = false,
+                    fromRow = action.startRow,
+                    limit = action.count
+                ).logs.map { it.log }
+            }
+
+            is CallLogsAction.DismissGroupedCalls -> groupedCalls.value = null
 
             is CallLogsAction.CallNumber -> {
                 viewModelScope.launch {
@@ -259,7 +279,8 @@ data class CallLogsState(
     val isLoading: Boolean = false,
     val filter: CallLogsFilter = CallLogsFilter.ALL,
     val isSearching: Boolean = false,
-    val advancedFilter: AdvancedCallLogsFilter = AdvancedCallLogsFilter()
+    val advancedFilter: AdvancedCallLogsFilter = AdvancedCallLogsFilter(),
+    val groupedCalls: List<CuteCallLog>? = null
 )
 
 sealed interface CallLogsListItem {
@@ -269,7 +290,10 @@ sealed interface CallLogsListItem {
         override val key = "header_$beforeLogId"
     }
 
-    data class Log(val log: CuteCallLog, val count: Int) : CallLogsListItem {
+    /**
+     * @param count calls grouped in this item, from the cursor row [startRow]
+     */
+    data class Log(val log: CuteCallLog, val count: Int, val startRow: Int) : CallLogsListItem {
         override val key = log.id
     }
 }
@@ -279,6 +303,8 @@ sealed interface CallLogsAction {
     data class ChangeAdvancedFilter(val filter: AdvancedCallLogsFilter) : CallLogsAction
     data object ChangeSort : CallLogsAction
     data class DeleteLogs(val ids: List<Long>) : CallLogsAction
+    data class ShowGroupedCalls(val startRow: Int, val count: Int) : CallLogsAction
+    data object DismissGroupedCalls : CallLogsAction
     data class DefaultDialerChanged(val isDefault: Boolean) : CallLogsAction
     data class CallNumber(val number: String) : CallLogsAction
     data class PickSim(val sim: SimChoice) : CallLogsAction

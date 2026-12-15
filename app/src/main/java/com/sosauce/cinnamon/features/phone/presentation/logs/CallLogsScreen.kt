@@ -93,6 +93,17 @@ fun SharedTransitionScope.CallLogsScreen(
         }
     }
 
+    state.groupedCalls?.let { calls ->
+        GroupedCallsSheet(
+            calls = calls,
+            swipeRight = swipeRight,
+            swipeLeft = swipeLeft,
+            onNavigate = onNavigate,
+            onHandleCallLogsActions = onHandleCallLogsActions,
+            onDismissRequest = { onHandleCallLogsActions(CallLogsAction.DismissGroupedCalls) }
+        )
+    }
+
     var showAdvancedFilter by remember { mutableStateOf(false) }
     if (showAdvancedFilter) {
         AdvancedFilterSheet(
@@ -325,7 +336,12 @@ fun SharedTransitionScope.CallLogsScreen(
                                         },
                                         onLongClick = { sweetSelectState.toggle(callLog) },
                                         swipeRight = swipeRight,
-                                        swipeLeft = swipeLeft
+                                        swipeLeft = swipeLeft,
+                                        onShowGroupedCalls = {
+                                            onHandleCallLogsActions(
+                                                CallLogsAction.ShowGroupedCalls(item.startRow, item.count)
+                                            )
+                                        }
                                     )
                                 }
 

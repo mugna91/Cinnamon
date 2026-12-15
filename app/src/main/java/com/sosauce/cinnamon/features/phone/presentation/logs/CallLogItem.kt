@@ -83,7 +83,9 @@ fun CallLogItem(
     onNavigate: (Screen) -> Unit,
     onDeleteCallLog: () -> Unit,
     swipeRight: String,
-    swipeLeft: String
+    swipeLeft: String,
+    // Shows every call grouped in this item (see "group subsequent calls")
+    onShowGroupedCalls: (() -> Unit)? = null
 ) {
 
 
@@ -185,6 +187,15 @@ fun CallLogItem(
                     onClick = { showNote = true },
                     icon = R.drawable.note,
                     text = R.string.view_note
+                )
+            )
+        }
+        if (numberOfAppearance > 1 && onShowGroupedCalls != null) {
+            add(
+                MoreOptions(
+                    onClick = onShowGroupedCalls,
+                    icon = R.drawable.call_log,
+                    text = R.string.show_grouped_calls
                 )
             )
         }
