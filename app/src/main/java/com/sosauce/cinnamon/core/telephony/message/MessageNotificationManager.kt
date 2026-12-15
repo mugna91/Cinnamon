@@ -392,13 +392,6 @@ class MessageNotificationManager(
     }
 }
 
-// otp detection is english only
-
-private val otpKeyword = Regex("\\b(code|otp|verif\\w*|pass(word|code)?|pin)\\b", RegexOption.IGNORE_CASE)
-private val otpCode = Regex("\\b\\d{4,8}\\b")
-private fun extractOtp(message: String): String? =
-    if (otpKeyword.containsMatchIn(message)) otpCode.find(message)?.value else null
-
 /**
  * Used to prevent notifications for current threadId
  */

@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,10 +37,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sosauce.cinnamon.R
+import com.sosauce.cinnamon.core.telephony.message.copyOtp
+import com.sosauce.cinnamon.core.telephony.message.extractOtp
 import com.sosauce.cinnamon.core.ui.components.DefaultContactIcon
 import com.sosauce.cinnamon.core.utils.thenIf
 import com.sosauce.cinnamon.features.messaging.domain.CuteMessage
@@ -156,6 +160,27 @@ fun MessageLayout(
                     }
             ) {
                 bubbleContent()
+            }
+        }
+        // One tap to copy a one time code, without selecting the text
+        val otp = remember(message.body, message.type) {
+            if (message.type == MessageType.RECEIVED) extractOtp(message.body) else null
+        }
+        if (otp != null) {
+            val context = LocalContext.current
+            TextButton(
+                onClick = { copyOtp(context, otp) },
+                modifier = Modifier
+                    .align(alignment)
+                    .padding(start = senderPadding)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.copy),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.copy_code, otp))
             }
         }
         AnimatedVisibility(

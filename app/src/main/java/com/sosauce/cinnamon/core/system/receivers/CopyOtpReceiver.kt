@@ -2,15 +2,9 @@ package com.sosauce.cinnamon.core.system.receivers
 
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
-import android.content.ClipData
-import android.content.ClipDescription
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.os.Build
-import android.os.PersistableBundle
-import android.widget.Toast
-import com.sosauce.cinnamon.R
+import com.sosauce.cinnamon.core.telephony.message.copyOtp
 import com.sosauce.cinnamon.core.utils.THREAD_ID
 import com.sosauce.cinnamon.features.messaging.data.repository.ConversationsRepository
 import kotlinx.coroutines.CoroutineScope
@@ -25,17 +19,7 @@ class CopyOtpReceiver : BroadcastReceiver(), KoinComponent {
         val otp = intent.getStringExtra(EXTRA_OTP)
         if (threadId == Long.MIN_VALUE || otp == null) return
 
-        val clip = ClipData.newPlainText("OTP", otp).apply {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                description.extras = PersistableBundle().apply {
-                    putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
-                }
-            }
-        }
-        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            Toast.makeText(context, R.string.code_copied, Toast.LENGTH_SHORT).show()
-        }
+        copyOtp(context, otp)
 
         val conversationsRepository by inject<ConversationsRepository>()
         val ioScope by inject<CoroutineScope>()
