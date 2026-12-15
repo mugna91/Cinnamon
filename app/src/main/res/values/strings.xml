@@ -43,6 +43,7 @@
     <string name="capture">Capture</string>
     <string name="attach_media">Attach media</string>
     <string name="attach_file">Attach file</string>
+    <string name="attach_contact">Contact</string>
     <string name="reply_short_code_unavailable">Can\'t reply to short codes like these</string>
     <string name="cant_text_while_airplane">Can\'t text while airplane mode is on</string>
     <string name="voicemail">Voicemail</string>

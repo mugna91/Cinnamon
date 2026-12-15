@@ -8,6 +8,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sosauce.cinnamon.core.telephony.message.CuteTelephonyManager
+import com.sosauce.cinnamon.features.contacts.data.repository.ContactsRepository
 import com.sosauce.cinnamon.features.messaging.data.local.conversationSettings.ConversationSettingsDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +22,8 @@ class BottomBarViewModel(
     private val threadId: Long,
     private val prefilledMessage: String,
     private val conversationSettingsDao: ConversationSettingsDao,
-    private val cuteTelephonyManager: CuteTelephonyManager
+    private val cuteTelephonyManager: CuteTelephonyManager,
+    private val contactsRepository: ContactsRepository
 ) : ViewModel() {
 
     val textFieldState = TextFieldState(prefilledMessage)
@@ -49,6 +51,15 @@ class BottomBarViewModel(
     }
 
     suspend fun isTooLargeForMms(uri: Uri) = cuteTelephonyManager.isTooLargeForMms(uri)
+
+    /**
+     * Attaches the contact picked in the system's contact picker as a vCard
+     */
+    fun attachContact(contactUri: Uri) {
+        viewModelScope.launch {
+            contactsRepository.getVCardUri(contactUri)?.let { addAttachments(listOf(it)) }
+        }
+    }
 
     fun addAttachments(uris: List<Uri>) {
         _state.update {

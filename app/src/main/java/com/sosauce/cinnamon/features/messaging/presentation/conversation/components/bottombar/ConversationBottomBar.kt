@@ -183,6 +183,10 @@ fun ConversationBottomBar(
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             addAttachmentsIfNotTooLarge(uris)
         }
+    val contactLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickContact()) { uri ->
+            uri?.let(viewModel::attachContact)
+        }
     val attachmentOptions = listOf(
         MoreOptions(
             onClick = {
@@ -209,6 +213,14 @@ fun ConversationBottomBar(
             },
             icon = R.drawable.attach_file,
             text = R.string.attach_file
+        ),
+        MoreOptions(
+            onClick = {
+                contactLauncher.launch(null)
+                isActionPickerExpanded = false
+            },
+            icon = R.drawable.contacts,
+            text = R.string.attach_contact
         ),
         MoreOptions(
             onClick = {

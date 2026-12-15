@@ -511,6 +511,29 @@ class ContactsRepository(
             ids
         }
 
+    /**
+     * The contact picked in the system's contact picker as a vCard, to send it in a message
+     */
+    suspend fun getVCardUri(contactUri: Uri): Uri? = withContext(Dispatchers.IO) {
+        try {
+            context.contentResolver.query(
+                contactUri,
+                arrayOf(ContactsContract.Contacts.LOOKUP_KEY),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_VCARD_URI, cursor.getString(0))
+                } else {
+                    null
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun nameToT9(name: String): String {
         // Accented letters are on the same key as plain ones: "Niccolò" is "niccolo"
         val plain = Normalizer.normalize(name, Normalizer.Form.NFD).replace(DIACRITICS, "")
