@@ -81,6 +81,7 @@ import com.sosauce.cinnamon.features.phone.presentation.dialer.DialerAction
 import com.sosauce.cinnamon.features.phone.presentation.dialer.DialerEvent
 import com.sosauce.cinnamon.features.phone.presentation.dialer.DialerScreen
 import com.sosauce.cinnamon.features.phone.presentation.dialer.DialerViewModel
+import com.sosauce.cinnamon.features.phone.presentation.dialer.DialpadOverlay
 import com.sosauce.cinnamon.features.phone.presentation.logs.CallLogsAction
 import com.sosauce.cinnamon.features.phone.presentation.logs.CallLogsEvent
 import com.sosauce.cinnamon.features.phone.presentation.logs.CallLogsScreen
@@ -195,13 +196,18 @@ fun Nav(
                             )
                         }
 
-                        ContactsScreen(
-                            state = state,
-                            contacts = contacts,
-                            textFieldState = viewModel.textFieldState,
+                        DialpadOverlay(
                             onNavigate = backStack::navigate,
-                            onHandleContactsAction = viewModel::handleContactsAction
-                        )
+                            requestDefaultDialer = requestDefaultDialer
+                        ) {
+                            ContactsScreen(
+                                state = state,
+                                contacts = contacts,
+                                textFieldState = viewModel.textFieldState,
+                                onNavigate = backStack::navigate,
+                                onHandleContactsAction = viewModel::handleContactsAction
+                            )
+                        }
                     }
 
                     entry<Screen.ContactDetails> { key ->
@@ -279,13 +285,18 @@ fun Nav(
                             )
                         }
 
-                        CallLogsScreen(
-                            state = state,
-                            callLogs = callLogs,
-                            textFieldState = viewModel.textFieldState,
+                        DialpadOverlay(
                             onNavigate = backStack::navigate,
-                            onHandleCallLogsActions = viewModel::handleCallLogsAction
-                        )
+                            requestDefaultDialer = requestDefaultDialer
+                        ) {
+                            CallLogsScreen(
+                                state = state,
+                                callLogs = callLogs,
+                                textFieldState = viewModel.textFieldState,
+                                onNavigate = backStack::navigate,
+                                onHandleCallLogsActions = viewModel::handleCallLogsAction
+                            )
+                        }
                     }
 
                     entry<Screen.Voicemail> {
@@ -323,14 +334,19 @@ fun Nav(
                             )
                         }
 
-                        ConversationsScreen(
-                            state = state,
-                            conversations = conversations,
-                            textFieldState = viewModel.textFieldState,
+                        DialpadOverlay(
                             onNavigate = backStack::navigate,
-                            onDefaultSmsAppChanged = viewModel::onDefaultSmsAppChanged,
-                            onHandleConversationsAction = viewModel::handleThreadsAction
-                        )
+                            requestDefaultDialer = requestDefaultDialer
+                        ) {
+                            ConversationsScreen(
+                                state = state,
+                                conversations = conversations,
+                                textFieldState = viewModel.textFieldState,
+                                onNavigate = backStack::navigate,
+                                onDefaultSmsAppChanged = viewModel::onDefaultSmsAppChanged,
+                                onHandleConversationsAction = viewModel::handleThreadsAction
+                            )
+                        }
                     }
 
                     entry<Screen.ConversationDetails> { key ->

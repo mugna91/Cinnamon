@@ -2,14 +2,18 @@ package com.sosauce.cinnamon.core.ui.components.searchbars
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import com.sosauce.cinnamon.app.navigation.Screen
 import com.sosauce.cinnamon.core.ui.barsContentTransform
 import com.sosauce.cinnamon.core.utils.SharedTransitionKeys
 import com.sosauce.cinnamon.core.utils.selfAlignHorizontally
+import com.sosauce.cinnamon.features.phone.presentation.dialer.LocalDialpadButton
 
 val MainTabs: List<Screen> = listOf(Screen.Conversations, Screen.Contacts, Screen.Calls, Screen.Dialer())
 
@@ -43,7 +47,18 @@ fun SharedTransitionScope.MainSearchbar(
                 ),
                 textFieldState = textFieldState,
                 sortingMenu = sortingMenu,
-                fab = fab,
+                fab = {
+                    // The dialpad's own button, on tabs that can open it
+                    val dialpadButton = LocalDialpadButton.current
+                    if (dialpadButton == null) {
+                        fab()
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            dialpadButton()
+                            fab()
+                        }
+                    }
+                },
                 onNavigate = onNavigate
             )
         }

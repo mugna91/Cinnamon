@@ -36,15 +36,18 @@ import kotlin.math.min
  * scaled, moved and rounded until it matches the button's exactly, then they cross fade.
  *
  * Apply [dialpadModifier] to the dialpad and [buttonModifier] to the button, both first in their chain.
+ *
+ * @param startExpanded whether the dialpad is open at first, or still in its button
  */
 @Stable
-class DialpadMorph {
+class DialpadMorph(startExpanded: Boolean = true) {
 
     // 0 = dialpad open, 1 = shrunk into the button
-    private val progress = Animatable(0f)
+    private val progress = Animatable(if (startExpanded) 0f else 1f)
 
     // On screen, the dialpad's without the morph applied
-    private var buttonBounds by mutableStateOf<Rect?>(null)
+    var buttonBounds by mutableStateOf<Rect?>(null)
+        private set
     private var dialpadBounds by mutableStateOf<Rect?>(null)
 
     val isCollapsed: Boolean get() = progress.value >= 1f
