@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +23,7 @@ import com.sosauce.cinnamon.core.datastore.UserPreferences
 import com.sosauce.cinnamon.core.datastore.rememberLastCrash
 import com.sosauce.cinnamon.core.ui.CinnamonTheme
 import com.sosauce.cinnamon.core.ui.CrashScreen
+import com.sosauce.cinnamon.core.ui.components.StatusBarScrim
 import com.sosauce.cinnamon.core.utils.PermissionUtils
 import com.sosauce.cinnamon.setup.SetupScreen
 import com.sosauce.nekobites.components.SelectOverlayHost
@@ -73,7 +75,10 @@ class MainActivity : ComponentActivity() {
                             state = rememberSelectOverlayState(),
                             selectLabel = stringResource(R.string.select)
                         ) {
-                            Nav(intent = intent)
+                            Box {
+                                Nav(intent = intent)
+                                StatusBarScrim()
+                            }
                         }
                     }
                 }
