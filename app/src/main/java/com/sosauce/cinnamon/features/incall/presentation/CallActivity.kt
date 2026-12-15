@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
-import android.telecom.CallAudioState
 import android.telephony.PhoneNumberUtils
 import android.view.WindowManager
 import android.widget.Toast
@@ -17,7 +16,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +27,6 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sosauce.cinnamon.R
 import com.sosauce.cinnamon.app.MainActivity
-import com.sosauce.cinnamon.core.datastore.rememberProximitySensorInCall
 import com.sosauce.cinnamon.core.ui.CinnamonTheme
 import com.sosauce.cinnamon.core.ui.components.dialogs.SimPickerDialog
 import com.sosauce.cinnamon.core.utils.APP_PACKAGE
@@ -121,20 +118,6 @@ class CallActivity : ComponentActivity() {
                 }
             }
 
-            val proximitySensorEnabled by rememberProximitySensorInCall()
-            val useProximitySensor = proximitySensorEnabled &&
-                    (callUiState.callState == CallUiState.DIALING || callUiState.callState == CallUiState.ONGOING) &&
-                    callUiState.currentAudioRoute.type == CallAudioState.ROUTE_EARPIECE
-
-            DisposableEffect(useProximitySensor) {
-                val wakeLock = if (useProximitySensor) acquireProximityWakeLock() else null
-                onDispose {
-                    if (wakeLock?.isHeld == true) {
-                        wakeLock.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY)
-                    }
-                }
-            }
-
             val isPostCall = callUiState.callState == CallUiState.ENDED && hasScratchpadNote
 
             LaunchedEffect(callUiState, simPicker, awaitingIntentCall, isPostCall) {
@@ -188,19 +171,6 @@ class CallActivity : ComponentActivity() {
         }
     }
 
-
-    private fun acquireProximityWakeLock(): PowerManager.WakeLock? {
-        val powerManager = getSystemService(POWER_SERVICE) as PowerManager
-        if (!powerManager.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) return null
-
-        return powerManager.newWakeLock(
-            PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK,
-            "${APP_PACKAGE}:proximity_wake_lock"
-        ).apply {
-            setReferenceCounted(false)
-            acquire(10*60*1000L /*10 minutes*/)
-        }
-    }
 
     private fun setLockScreenFlags() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {

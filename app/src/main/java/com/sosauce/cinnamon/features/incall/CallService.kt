@@ -36,6 +36,9 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
     private val callNotificationManager by inject<CallNotificationManager>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var notificationJob: Job? = null
+    private val proximity by lazy {
+        ProximityWakeLockController(applicationContext, inCallRepository.inCallState, inCallRepository.callAudio)
+    }
 
     // (call id, notification type) last posted, so we don't re-post on every update
     private var notifiedKey: Pair<String, NotificationType>? = null
@@ -64,6 +67,7 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
     override fun onCreate() {
         super.onCreate()
         inCallRepository.setAudioController(this)
+        proximity.start(scope)
         scope.launch {
             inCallRepository.inCallState.collect { state ->
                 if (state is InCallState.Active) postNotificationFor(state.primaryCall)
@@ -74,6 +78,7 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
     override fun onDestroy() {
         super.onDestroy()
         inCallRepository.setAudioController(null)
+        proximity.stop()
         scope.cancel()
     }
 
