@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.telecom.Call
+import android.telecom.CallAudioState
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import com.sosauce.cinnamon.R
@@ -14,6 +15,8 @@ import com.sosauce.cinnamon.core.NumberLookup
 import com.sosauce.cinnamon.core.utils.ACCEPT_INCOMING_CALL
 import com.sosauce.cinnamon.core.utils.DECLINE_INCOMING_CALL
 import com.sosauce.cinnamon.core.utils.HANGUP_ONGOING_CALL
+import com.sosauce.cinnamon.core.utils.TOGGLE_CALL_MUTE
+import com.sosauce.cinnamon.core.utils.TOGGLE_CALL_SPEAKER
 import com.sosauce.cinnamon.core.utils.beautifyNumber
 import com.sosauce.cinnamon.features.incall.presentation.CallActivity
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +70,38 @@ class CallNotificationManager(
         hangupIntent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
+    private val speakerPendingIntent = PendingIntent.getBroadcast(
+        context,
+        TOGGLE_SPEAKER_CODE,
+        Intent(context, CallReceiver::class.java).apply { action = TOGGLE_CALL_SPEAKER },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    private val mutePendingIntent = PendingIntent.getBroadcast(
+        context,
+        TOGGLE_MUTE_CODE,
+        Intent(context, CallReceiver::class.java).apply { action = TOGGLE_CALL_MUTE },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    // Speaker and mute buttons next to "Hang up", labels follow the current state
+    private fun NotificationCompat.Builder.addAudioActions(audio: CallAudio): NotificationCompat.Builder {
+        val onSpeaker = audio.currentRoute.type == CallAudioState.ROUTE_SPEAKER
+        addAction(
+            NotificationCompat.Action.Builder(
+                if (onSpeaker) R.drawable.speaker_filled else R.drawable.speaker,
+                context.getString(if (onSpeaker) R.string.speaker_off else R.string.speaker),
+                speakerPendingIntent
+            ).build()
+        )
+        addAction(
+            NotificationCompat.Action.Builder(
+                R.drawable.mic_off,
+                context.getString(if (audio.isMuted) R.string.unmute else R.string.mute),
+                mutePendingIntent
+            ).build()
+        )
+        return this
+    }
 
 
     @SuppressLint("MissingPermission")
@@ -100,7 +135,8 @@ class CallNotificationManager(
 
     @SuppressLint("MissingPermission")
     suspend fun createOngoingNotification(
-        callDetails: Call.Details
+        callDetails: Call.Details,
+        audio: CallAudio
     ): Notification {
 
 
@@ -126,6 +162,7 @@ class CallNotificationManager(
 
                 )
             )
+            .addAudioActions(audio)
             .build()
 
         notificationManager.notify(CALL_NOTIF_ID, builder)
@@ -136,7 +173,8 @@ class CallNotificationManager(
 
     @SuppressLint("MissingPermission")
     suspend fun createOutgoingNotification(
-        callDetails: Call.Details
+        callDetails: Call.Details,
+        audio: CallAudio
     ): Notification {
         val person = callDetails.createPerson()
         val builder = NotificationCompat.Builder(context, CALLS_CHANNEL_ID)
@@ -156,6 +194,7 @@ class CallNotificationManager(
 
                 )
             )
+            .addAudioActions(audio)
             .build()
 
         notificationManager.notify(CALL_NOTIF_ID, builder)
@@ -192,6 +231,8 @@ class CallNotificationManager(
         private const val DECLINE_CALL_CODE = 0
         private const val ACCEPT_CALL_CODE = 1
         private const val HANGUP_ONGOING_CALL_CODE = 2
+        private const val TOGGLE_SPEAKER_CODE = 3
+        private const val TOGGLE_MUTE_CODE = 4
         const val CALLS_CHANNEL_ID = "calls_silent_id"
 
         // Old channel that used the ringtone as its sound, deleted on startup

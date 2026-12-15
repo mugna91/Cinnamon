@@ -21,6 +21,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
@@ -40,8 +41,8 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
         ProximityWakeLockController(applicationContext, inCallRepository.inCallState, inCallRepository.callAudio)
     }
 
-    // (call id, notification type) last posted, so we don't re-post on every update
-    private var notifiedKey: Pair<String, NotificationType>? = null
+    // What the last posted notification shows, so we don't re-post on every update
+    private var notifiedKey: NotificationKey? = null
 
     // Call whose UI should be launched once its first notification is posted
     private var launchUiFor: String? = null
@@ -69,9 +70,10 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
         inCallRepository.setAudioController(this)
         proximity.start(scope)
         scope.launch {
-            inCallRepository.inCallState.collect { state ->
-                if (state is InCallState.Active) postNotificationFor(state.primaryCall)
-            }
+            combine(inCallRepository.inCallState, inCallRepository.callAudio) { state, audio -> state to audio }
+                .collect { (state, audio) ->
+                    if (state is InCallState.Active) postNotificationFor(state.primaryCall, audio)
+                }
         }
     }
 
@@ -142,14 +144,20 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
         }
     }
 
-    private fun postNotificationFor(primary: CallInfo) {
+    private fun postNotificationFor(primary: CallInfo, audio: CallAudio) {
         val type = when (primary.state) {
             CallState.RINGING -> NotificationType.INCOMING
             CallState.DIALING, CallState.CONNECTING -> NotificationType.OUTGOING
             CallState.ACTIVE, CallState.HOLDING -> NotificationType.ONGOING
             else -> return
         }
-        val key = primary.id to type
+        val key = NotificationKey(
+            callId = primary.id,
+            type = type,
+            // Only matters for the speaker/mute buttons of outgoing/ongoing calls
+            onSpeaker = type != NotificationType.INCOMING && audio.currentRoute.type == CallAudioState.ROUTE_SPEAKER,
+            muted = type != NotificationType.INCOMING && audio.isMuted
+        )
         if (key == notifiedKey) return
         val details = inCallRepository.callFor(primary.id)?.details ?: return
         notifiedKey = key
@@ -165,8 +173,8 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
 
             val notification = when (type) {
                 NotificationType.INCOMING -> callNotificationManager.createIncomingNotification(details, useFullScreen)
-                NotificationType.OUTGOING -> callNotificationManager.createOutgoingNotification(details)
-                NotificationType.ONGOING -> callNotificationManager.createOngoingNotification(details)
+                NotificationType.OUTGOING -> callNotificationManager.createOutgoingNotification(details, audio)
+                NotificationType.ONGOING -> callNotificationManager.createOngoingNotification(details, audio)
             }
             ensureActive()
             // Notification first, to ensure foreground priority on Android 10+ before launching the UI
@@ -270,6 +278,13 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
     }
 
     private enum class NotificationType { INCOMING, OUTGOING, ONGOING }
+
+    private data class NotificationKey(
+        val callId: String,
+        val type: NotificationType,
+        val onSpeaker: Boolean,
+        val muted: Boolean
+    )
 }
 
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
