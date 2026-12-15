@@ -42,6 +42,7 @@ import com.sosauce.cinnamon.features.contacts.domain.CuteContactDetails
 import com.sosauce.cinnamon.features.contacts.domain.CuteContactDetailsBuilder
 import com.sosauce.cinnamon.features.contacts.domain.CuteRawContact
 import com.sosauce.cinnamon.features.contacts.domain.RawContactEdit
+import java.text.Normalizer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -495,9 +496,14 @@ class ContactsRepository(
                     null
                 )?.use { cursor ->
                     while (cursor.moveToNext()) {
-                        if (nameToT9(cursor.getString(1).orEmpty()).contains(query, true)) {
-                            ids.add(cursor.getLong(0))
-                        }
+                        val name = cursor.getString(1).orEmpty()
+                        // Initials work in both orders: "67" and "76" both find Mario Rossi
+                        val initials = name.split(' ', '-', '.')
+                            .mapNotNull { it.firstOrNull() }
+                            .joinToString("")
+                        val matches = nameToT9(name).contains(query, true) || query.length >= 2 &&
+                                (nameToT9(initials).startsWith(query) || nameToT9(initials.reversed()).startsWith(query))
+                        if (matches) ids.add(cursor.getLong(0))
                     }
                 }
             }
@@ -506,7 +512,9 @@ class ContactsRepository(
         }
 
     private fun nameToT9(name: String): String {
-        return name.lowercase().map {
+        // Accented letters are on the same key as plain ones: "Niccolò" is "niccolo"
+        val plain = Normalizer.normalize(name, Normalizer.Form.NFD).replace(DIACRITICS, "")
+        return plain.lowercase().map {
             when (it) {
                 'a', 'b', 'c' -> '2'
                 'd', 'e', 'f' -> '3'
@@ -1615,3 +1623,5 @@ private class AddressBookIndex(
         }
     }
 }
+
+private val DIACRITICS = Regex("\\p{Mn}+")
