@@ -76,6 +76,15 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "debug"
         }
+        // Optimized like release (R8, not debuggable) but signed with the debug key, to try changes
+        // with real performance. Installs next to the release and debug apps.
+        create("preview") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "preview"
+            matchingFallbacks += listOf("release")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

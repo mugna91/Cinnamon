@@ -1,0 +1,33 @@
+name: Preview APK
+
+# Optimized test build of any branch but main, downloadable from the run's artifacts
+on:
+  push:
+    branches-ignore:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build
+        run: ./gradlew assemblePreview --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cinnamon-preview-${{ github.sha }}
+          path: app/build/outputs/apk/preview/*.apk
+          if-no-files-found: error
