@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +28,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
@@ -38,6 +40,7 @@ import com.sosauce.cinnamon.core.ui.ChatColor
 import com.sosauce.cinnamon.core.ui.components.dialogs.SimPickerDialog
 import com.sosauce.cinnamon.core.ui.navBackTransition
 import com.sosauce.cinnamon.core.ui.navForwardTransition
+import com.sosauce.cinnamon.core.ui.tabSwitchTransition
 import com.sosauce.cinnamon.core.utils.LocalScreen
 import com.sosauce.cinnamon.core.utils.createDefaultDialerIntent
 import com.sosauce.cinnamon.core.utils.createDefaultSmsIntent
@@ -116,6 +119,11 @@ fun Nav(
 
 
 
+    // Top of the back stack as of the last composition: while a navigation is being composed it's
+    // still the screen we're leaving, which tells tab switches apart from opening a screen
+    val previousTop = remember { arrayOfNulls<NavKey>(1) }
+    SideEffect { previousTop[0] = backStack.lastOrNull() }
+
     CompositionLocalProvider(
         LocalScreen provides (backStack.last() as Screen)
     ) {
@@ -127,7 +135,13 @@ fun Nav(
                     rememberSaveableStateHolderNavEntryDecorator(),
                     rememberViewModelStoreNavEntryDecorator()
                 ),
-                transitionSpec = { navForwardTransition() },
+                transitionSpec = {
+                    if (previousTop[0].isMainTab() && backStack.lastOrNull().isMainTab()) {
+                        tabSwitchTransition()
+                    } else {
+                        navForwardTransition()
+                    }
+                },
                 predictivePopTransitionSpec = { navBackTransition() },
                 popTransitionSpec = { navBackTransition() },
                 entryProvider = entryProvider {
@@ -636,4 +650,11 @@ private fun CloseAppOnBack() {
         // Like the system's back on a root activity: keep it in memory, just leave
         if (activity.isTaskRoot) activity.moveTaskToBack(true) else activity.finish()
     }
+}
+
+// The screens of the bottom tabs (a dialer opened with a number is a screen of its own)
+private fun NavKey?.isMainTab(): Boolean = when (this) {
+    Screen.Conversations, Screen.Contacts, Screen.Calls -> true
+    is Screen.Dialer -> prefilledNumber.isEmpty()
+    else -> false
 }
