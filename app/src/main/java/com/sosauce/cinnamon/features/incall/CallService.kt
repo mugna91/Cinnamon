@@ -1,9 +1,11 @@
 package com.sosauce.cinnamon.features.incall
 
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Build
 import android.os.OutcomeReceiver
+import android.os.PowerManager
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.CallEndpoint
@@ -182,10 +184,17 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
 
             if (launchUiFor == primary.id) {
                 launchUiFor = null
-                if (useFullScreen) launchCallActivity()
+                // An incoming call only takes the whole screen when the phone isn't being used,
+                // otherwise the heads-up notification is enough (that's what Android does too)
+                val takeScreen = type != NotificationType.INCOMING || isLockedOrScreenOff()
+                if (useFullScreen && takeScreen) launchCallActivity()
             }
         }
     }
+
+    private fun isLockedOrScreenOff(): Boolean =
+        getSystemService(KeyguardManager::class.java).isKeyguardLocked ||
+                !getSystemService(PowerManager::class.java).isInteractive
 
     private fun launchCallActivity() {
         val intent = Intent(this, CallActivity::class.java).apply {
