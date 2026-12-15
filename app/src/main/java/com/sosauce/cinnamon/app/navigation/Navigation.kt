@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.background
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -131,6 +133,7 @@ fun Nav(
                 entryProvider = entryProvider {
 
                     entry<Screen.Contacts> {
+                        CloseAppOnBack()
                         val viewModel = koinViewModel<ContactsViewModel>()
                         val state by viewModel.state.collectAsStateWithLifecycle()
                         val contacts = viewModel.contacts.collectAsLazyPagingItems()
@@ -242,6 +245,7 @@ fun Nav(
                         )
                     }
                     entry<Screen.Calls> {
+                        CloseAppOnBack()
                         val viewModel = koinViewModel<CallLogsViewModel>()
                         val state by viewModel.state.collectAsStateWithLifecycle()
                         val callLogs = viewModel.callLogs.collectAsLazyPagingItems()
@@ -284,6 +288,7 @@ fun Nav(
                     }
 
                     entry<Screen.Conversations> {
+                        CloseAppOnBack()
 
                         val viewModel = koinViewModel<ConversationsViewModel>()
                         val state by viewModel.state.collectAsStateWithLifecycle()
@@ -389,6 +394,8 @@ fun Nav(
                     }
 
                     entry<Screen.Dialer> { key ->
+                        // The Dialer tab, not a dialer opened with a number
+                        if (key.prefilledNumber.isEmpty()) CloseAppOnBack()
                         val viewModel = koinViewModel<DialerViewModel>(
                             parameters = { parametersOf(key.prefilledNumber) }
                         )
@@ -616,4 +623,17 @@ private fun showConversationEventToast(
     }
 
     Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+}
+
+/**
+ * Back on a main tab closes the app, instead of going back through the tabs visited before.
+ * Called first in the entry, so the screen's own back handlers (search, selection...) win.
+ */
+@Composable
+private fun CloseAppOnBack() {
+    val activity = LocalActivity.current ?: return
+    BackHandler {
+        // Like the system's back on a root activity: keep it in memory, just leave
+        if (activity.isTaskRoot) activity.moveTaskToBack(true) else activity.finish()
+    }
 }
