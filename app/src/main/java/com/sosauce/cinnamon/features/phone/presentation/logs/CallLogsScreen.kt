@@ -3,7 +3,9 @@
 package com.sosauce.cinnamon.features.phone.presentation.logs
 
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -21,6 +24,7 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -87,6 +91,18 @@ fun SharedTransitionScope.CallLogsScreen(
         if (isRefreshing && refreshState !is LoadState.Loading) {
             isRefreshing = false
         }
+    }
+
+    var showAdvancedFilter by remember { mutableStateOf(false) }
+    if (showAdvancedFilter) {
+        AdvancedFilterSheet(
+            initialFilter = state.advancedFilter,
+            onApply = {
+                onHandleCallLogsActions(CallLogsAction.ChangeAdvancedFilter(it))
+                showAdvancedFilter = false
+            },
+            onDismissRequest = { showAdvancedFilter = false }
+        )
     }
 
     Scaffold(
@@ -204,20 +220,46 @@ fun SharedTransitionScope.CallLogsScreen(
                     contentPadding = paddingValues
                 ) {
                     item(LazyListKeys.VOICEMAIL) {
-
-                        FilledTonalButton(
-                            onClick = { onNavigate(Screen.Voicemail) },
-                            shapes = ButtonDefaults.shapes(),
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                             modifier = Modifier
                                 .animateItem()
-                                .selfAlignHorizontally()
+                                .fillMaxWidth()
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.voicemail),
-                                contentDescription = null
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(stringResource(R.string.voicemail))
+                            FilledTonalButton(
+                                onClick = { onNavigate(Screen.Voicemail) },
+                                shapes = ButtonDefaults.shapes()
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.voicemail),
+                                    contentDescription = null
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(stringResource(R.string.voicemail))
+                            }
+
+                            // Filled while some advanced filter is on
+                            if (state.advancedFilter.isActive) {
+                                Button(
+                                    onClick = { showAdvancedFilter = true },
+                                    shapes = ButtonDefaults.shapes()
+                                ) { Text(stringResource(R.string.filters_active)) }
+                            } else {
+                                FilledTonalButton(
+                                    onClick = { showAdvancedFilter = true },
+                                    shapes = ButtonDefaults.shapes()
+                                ) { Text(stringResource(R.string.advanced_filter)) }
+                            }
+                        }
+                        if (state.advancedFilter.isActive) {
+                            TextButton(
+                                onClick = {
+                                    onHandleCallLogsActions(CallLogsAction.ChangeAdvancedFilter(AdvancedCallLogsFilter()))
+                                },
+                                modifier = Modifier.selfAlignHorizontally()
+                            ) {
+                                Text(stringResource(R.string.clear_filters))
+                            }
                         }
                         Spacer(Modifier.height(10.dp))
                     }

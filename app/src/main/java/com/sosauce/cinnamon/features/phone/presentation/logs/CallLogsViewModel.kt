@@ -62,6 +62,8 @@ class CallLogsViewModel(
 
     private val filter = MutableStateFlow(CallLogsFilter.ALL)
 
+    private val advancedFilter = MutableStateFlow(AdvancedCallLogsFilter())
+
 
     // Assumed until the screen says otherwise. Observing/querying the call log only works as the
     // default dialer, so everything depending on it restarts when this changes
@@ -90,14 +92,31 @@ class CallLogsViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    private val selection: Flow<String?> = combine(searchResults, filter) { results, filter ->
+    /**
+     * Ids of the call logs matching the advanced filter's name, null when it has none
+     */
+    private val advancedNameResults: Flow<Set<Long>?> = advancedFilter
+        .map { it.name.trim() }
+        .distinctUntilChanged()
+        .flatMapLatest { name ->
+            if (name.isBlank()) {
+                flowOf(null)
+            } else {
+                callLogChanges.mapLatest { callLogsRepository.searchCallLogIds(name) }
+            }
+        }
+
+    private val selection: Flow<String?> = combine(
+        searchResults,
+        filter,
+        advancedFilter,
+        advancedNameResults
+    ) { results, filter, advanced, advancedResults ->
         listOfNotNull(
             filter.toSelection(),
-            results?.let { ids ->
-                if (ids.isEmpty()) "0" // nothing matches
-                // ids are numeric, so they can be inlined safely (avoids SQLite's bound-variable limit)
-                else "${CallLog.Calls._ID} IN (${ids.joinToString(",")})"
-            }
+            results?.toIdSelection(),
+            advanced.toSelection(),
+            advancedResults?.toIdSelection()
         ).joinToString(" AND ").ifEmpty { null }
     }.distinctUntilChanged()
 
@@ -162,12 +181,14 @@ class CallLogsViewModel(
     val state = combine(
         filter,
         searchQuery,
-        callLogsLoaded
-    ) { filter, query, loaded ->
+        callLogsLoaded,
+        advancedFilter
+    ) { filter, query, loaded, advanced ->
         CallLogsState(
             isLoading = !loaded,
             filter = filter,
-            isSearching = query.isNotEmpty()
+            isSearching = query.isNotEmpty() || advanced.isActive,
+            advancedFilter = advanced
         )
     }.stateIn(
         viewModelScope,
@@ -178,6 +199,7 @@ class CallLogsViewModel(
     fun handleCallLogsAction(action: CallLogsAction) {
         when (action) {
             is CallLogsAction.ChangeFilter -> filter.value = action.filter
+            is CallLogsAction.ChangeAdvancedFilter -> advancedFilter.value = action.filter
             is CallLogsAction.ChangeSort -> Unit
             is CallLogsAction.DefaultDialerChanged -> isDefaultDialer.value = action.isDefault
             is CallLogsAction.DeleteLogs -> viewModelScope.launch(Dispatchers.IO) {
@@ -216,6 +238,11 @@ class CallLogsViewModel(
     }
 }
 
+// ids are numeric, so they can be inlined safely (avoids SQLite's bound-variable limit)
+private fun Set<Long>.toIdSelection(): String =
+    if (isEmpty()) "0" // nothing matches
+    else "${CallLog.Calls._ID} IN (${joinToString(",")})"
+
 /**
  * SQL selection matching this filter, null for [CallLogsFilter.ALL]
  */
@@ -231,7 +258,8 @@ private fun CallLogsFilter.toSelection(): String? = when (this) {
 data class CallLogsState(
     val isLoading: Boolean = false,
     val filter: CallLogsFilter = CallLogsFilter.ALL,
-    val isSearching: Boolean = false
+    val isSearching: Boolean = false,
+    val advancedFilter: AdvancedCallLogsFilter = AdvancedCallLogsFilter()
 )
 
 sealed interface CallLogsListItem {
@@ -248,6 +276,7 @@ sealed interface CallLogsListItem {
 
 sealed interface CallLogsAction {
     data class ChangeFilter(val filter: CallLogsFilter) : CallLogsAction
+    data class ChangeAdvancedFilter(val filter: AdvancedCallLogsFilter) : CallLogsAction
     data object ChangeSort : CallLogsAction
     data class DeleteLogs(val ids: List<Long>) : CallLogsAction
     data class DefaultDialerChanged(val isDefault: Boolean) : CallLogsAction
