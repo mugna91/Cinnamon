@@ -1,19 +1,39 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.sosauce.cinnamon.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sosauce.cinnamon.R
 import com.sosauce.cinnamon.core.datastore.rememberCallLogSwipeLeft
 import com.sosauce.cinnamon.core.datastore.rememberCallLogSwipeRight
+import com.sosauce.cinnamon.core.datastore.rememberCallStateVibration
+import com.sosauce.cinnamon.core.datastore.rememberCallVibrationHaptic
+import com.sosauce.cinnamon.core.datastore.rememberCallVibrationMillis
 import com.sosauce.cinnamon.core.datastore.rememberEnableT9Dialing
 import com.sosauce.cinnamon.core.datastore.rememberGroupSubsequentCalls
 import com.sosauce.cinnamon.core.datastore.rememberProximitySensorInCall
+import com.sosauce.cinnamon.core.ui.components.buttons.WavySlider
 import com.sosauce.cinnamon.core.utils.SwipeAction
 import com.sosauce.cinnamon.settings.components.AskEveryTimeSelector
 import com.sosauce.cinnamon.settings.components.PhoneAccountHandleSelector
@@ -21,11 +41,15 @@ import com.sosauce.cinnamon.settings.components.NoSwipeAction
 import com.sosauce.cinnamon.settings.components.SpeedDialDialog
 import com.sosauce.cinnamon.settings.components.SwipeActionOption
 import com.sosauce.cinnamon.settings.components.SwipeActionsSettings
+import com.sosauce.nekobites.components.settings.SelectableTile
 import com.sosauce.nekobites.components.settings.SettingsClickable
 import com.sosauce.nekobites.components.settings.SettingsEmptyState
 import com.sosauce.nekobites.components.settings.SettingsGroup
+import com.sosauce.nekobites.components.settings.SettingsItem
 import com.sosauce.nekobites.components.settings.SettingsPicker
+import com.sosauce.nekobites.components.settings.SettingsRow
 import com.sosauce.nekobites.components.settings.SettingsSwitch
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.map
 import org.koin.androidx.compose.koinViewModel
 
@@ -35,6 +59,9 @@ fun SettingsPhone() {
     var groupSubCalls by rememberGroupSubsequentCalls()
     var t9Dialing by rememberEnableT9Dialing()
     var proximitySensor by rememberProximitySensorInCall()
+    var callVibration by rememberCallStateVibration()
+    var callVibrationHaptic by rememberCallVibrationHaptic()
+    var callVibrationMillis by rememberCallVibrationMillis()
     var swipeRight by rememberCallLogSwipeRight()
     var swipeLeft by rememberCallLogSwipeLeft()
     var showSpeedDial by remember { mutableStateOf(false) }
@@ -114,6 +141,20 @@ fun SettingsPhone() {
             checked = proximitySensor,
             onCheckedChange = { proximitySensor = !proximitySensor }
         )
+        SettingsSwitch(
+            title = stringResource(R.string.call_vibration),
+            description = stringResource(R.string.call_vibration_desc),
+            checked = callVibration,
+            onCheckedChange = { callVibration = !callVibration }
+        )
+        AnimatedVisibility(visible = callVibration) {
+            CallVibrationSettings(
+                haptic = callVibrationHaptic,
+                onHapticChange = { callVibrationHaptic = it },
+                millis = callVibrationMillis,
+                onMillisChange = { callVibrationMillis = it }
+            )
+        }
     }
 
     SwipeActionsSettings(
@@ -130,4 +171,67 @@ fun SettingsPhone() {
         onSwipeRightChange = { swipeRight = it },
         onSwipeLeftChange = { swipeLeft = it }
     )
+}
+
+/**
+ * Haptic like the keyboard, or a vibration of a set length
+ */
+@Composable
+private fun CallVibrationSettings(
+    haptic: Boolean,
+    onHapticChange: (Boolean) -> Unit,
+    millis: Int,
+    onMillisChange: (Int) -> Unit
+) {
+    // Follows the finger, saved when it's lifted
+    var sliderMillis by remember(millis) { mutableFloatStateOf(millis.toFloat()) }
+
+    Column {
+        SettingsPicker(
+            title = stringResource(R.string.call_vibration_type),
+            description = stringResource(R.string.call_vibration_type_desc)
+        ) {
+            items(listOf(true, false)) { option ->
+                SelectableTile(
+                    selected = haptic == option,
+                    onClick = { onHapticChange(option) },
+                    label = stringResource(if (option) R.string.call_vibration_haptic else R.string.call_vibration_fixed),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                ) {
+                    Icon(
+                        painter = painterResource(if (option) R.drawable.vibration else R.drawable.timer),
+                        contentDescription = null,
+                        tint = contentColorFor(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    )
+                }
+            }
+        }
+        AnimatedVisibility(visible = !haptic) {
+            SettingsItem {
+                SettingsRow(
+                    title = stringResource(R.string.call_vibration_length),
+                    icon = R.drawable.timer
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ) {
+                        Text(
+                            text = stringResource(R.string.milliseconds, sliderMillis.roundToInt()),
+                            style = MaterialTheme.typography.labelLargeEmphasized,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+                WavySlider(
+                    value = sliderMillis,
+                    onValueChange = { sliderMillis = it },
+                    onValueChangeFinished = { onMillisChange(sliderMillis.roundToInt()) },
+                    valueRange = 20f..400f,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                )
+            }
+        }
+    }
 }

@@ -42,6 +42,9 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
     private val proximity by lazy {
         ProximityWakeLockController(applicationContext, inCallRepository.inCallState, inCallRepository.callAudio)
     }
+    private val callStateVibrator by lazy {
+        CallStateVibrator(applicationContext, inCallRepository.inCallState)
+    }
 
     // What the last posted notification shows, so we don't re-post on every update
     private var notifiedKey: NotificationKey? = null
@@ -71,6 +74,7 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
         super.onCreate()
         inCallRepository.setAudioController(this)
         proximity.start(scope)
+        callStateVibrator.start(scope)
         scope.launch {
             combine(inCallRepository.inCallState, inCallRepository.callAudio) { state, audio -> state to audio }
                 .collect { (state, audio) ->

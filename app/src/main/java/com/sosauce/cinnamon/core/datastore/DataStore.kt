@@ -20,6 +20,7 @@ import com.sosauce.cinnamon.core.utils.CuteTheme
 import com.sosauce.cinnamon.core.utils.DefaultTabOption
 import com.sosauce.cinnamon.core.utils.MmsSize
 import com.sosauce.cinnamon.core.utils.SwipeAction
+import com.sosauce.cinnamon.features.incall.DEFAULT_CALL_VIBRATION_MILLIS
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
@@ -52,6 +53,9 @@ data object PreferencesKeys {
     val INCOMING_CALL_FULLSCREEN = booleanPreferencesKey("INCOMING_CALL_FULLSCREEN")
     val SWIPE_TO_RESPOND = booleanPreferencesKey("SWIPE_TO_RESPOND")
     val PROXIMITY_SENSOR_IN_CALL = booleanPreferencesKey("PROXIMITY_SENSOR_IN_CALL")
+    val CALL_STATE_VIBRATION = booleanPreferencesKey("CALL_STATE_VIBRATION")
+    val CALL_VIBRATION_HAPTIC = booleanPreferencesKey("CALL_VIBRATION_HAPTIC")
+    val CALL_VIBRATION_MILLIS = intPreferencesKey("CALL_VIBRATION_MILLIS")
     val ENABLE_PINCH_TO_ZOOM = booleanPreferencesKey("ENABLE_PINCH_TO_ZOOM")
     val CHAT_ZOOM_SCALE = floatPreferencesKey("CHAT_ZOOM_SCALE")
     val LAST_CRASH_LOG = stringPreferencesKey("LAST_CRASH_LOG")
@@ -154,6 +158,18 @@ fun rememberSwipeToRespond() =
 @Composable
 fun rememberProximitySensorInCall() =
     rememberPreference(PreferencesKeys.PROXIMITY_SENSOR_IN_CALL, true)
+
+@Composable
+fun rememberCallStateVibration() =
+    rememberPreference(PreferencesKeys.CALL_STATE_VIBRATION, false)
+
+@Composable
+fun rememberCallVibrationHaptic() =
+    rememberPreference(PreferencesKeys.CALL_VIBRATION_HAPTIC, true)
+
+@Composable
+fun rememberCallVibrationMillis() =
+    rememberPreference(PreferencesKeys.CALL_VIBRATION_MILLIS, DEFAULT_CALL_VIBRATION_MILLIS)
 
 @Composable
 fun rememberChatZoomScale() = rememberPreference(PreferencesKeys.CHAT_ZOOM_SCALE, 1f)

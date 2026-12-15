@@ -195,6 +195,14 @@
     <string name="group_sub_calls">Group subsequent calls</string>
     <string name="proximity_sensor">Proximity sensor</string>
     <string name="proximity_sensor_desc">Turn off the screen when the phone is near your ear during a call</string>
+    <string name="call_vibration">Vibrate on call connect and end</string>
+    <string name="call_vibration_desc">A short vibration when the call is answered and when it ends</string>
+    <string name="call_vibration_type">Vibration</string>
+    <string name="call_vibration_type_desc">A haptic tick like the keyboard\'s, or a vibration of a set length</string>
+    <string name="call_vibration_haptic">Haptic</string>
+    <string name="call_vibration_fixed">Set length</string>
+    <string name="call_vibration_length">Vibration length</string>
+    <string name="milliseconds">%1$d ms</string>
     <string name="default_sim_phone">Default sim for phone functions.</string>
     <string name="chat_color">Chat color</string>
     <string name="default_sms_app">Default SMS app</string>
