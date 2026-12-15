@@ -85,6 +85,8 @@
     <string name="general">General</string>
     <string name="default_tab">Default tab to open at launch</string>
     <string name="dialpad">Dialpad</string>
+    <string name="hide_dialpad">Hide dialpad</string>
+    <string name="suggested">Suggested</string>
     <string name="phone">Phone</string>
     <string name="select_number">Select a phone number</string>
     <string name="next_step">Next step</string>

@@ -6,6 +6,7 @@ import android.content.ContentProviderOperation
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
+import android.net.Uri
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.telephony.PhoneNumberUtils
@@ -165,6 +166,57 @@ class CallLogsRepository(
 
 
     fun observeCallLogChanges() = context.contentResolver.observe(CallLog.Calls.CONTENT_URI)
+
+    /**
+     * Ids of the saved contacts called or calling the most over the last [days], the most likely
+     * first: like the Phone app's suggestions, a call counts more the more recent it is.
+     */
+    suspend fun getSuggestedContactIds(limit: Int = 6, days: Int = 30): List<Long> =
+        withContext(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            val scores = mutableMapOf<String, Double>()
+
+            try {
+                context.contentResolver.query(
+                    CallLog.Calls.CONTENT_URI,
+                    arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.DATE),
+                    "${CallLog.Calls.DATE} >= ?",
+                    arrayOf((now - days * DAY_MILLIS).toString()),
+                    null
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val number = PhoneNumberUtils.normalizeNumber(cursor.getString(0).orEmpty())
+                        if (number.isEmpty()) continue
+                        val daysAgo = (now - cursor.getLong(1)).coerceAtLeast(0) / DAY_MILLIS.toDouble()
+                        // Today 1, a week ago 0.5, a month ago 0.2
+                        scores[number] = (scores[number] ?: 0.0) + 1.0 / (1.0 + daysAgo / 7.0)
+                    }
+                }
+            } catch (_: SecurityException) {
+                return@withContext emptyList()
+            }
+
+            // Looked up by number: the call log's own contact columns are only filled in lazily
+            scores.entries
+                .sortedByDescending { it.value }
+                .asSequence()
+                .mapNotNull { (number, _) -> contactIdFor(number) }
+                .distinct()
+                .take(limit)
+                .toList()
+        }
+
+    private fun contactIdFor(number: String): Long? = try {
+        context.contentResolver.query(
+            Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
+            arrayOf(ContactsContract.PhoneLookup._ID),
+            null,
+            null,
+            null
+        )?.use { if (it.moveToFirst()) it.getLong(0) else null }
+    } catch (_: Exception) {
+        null
+    }
 
     /**
      * Loads up to [limit] call logs (or runs of subsequent calls with the same number when
@@ -394,3 +446,5 @@ class CallLogsRepository(
         )
     }
 }
+
+private const val DAY_MILLIS = 24 * 60 * 60 * 1000L

@@ -2,6 +2,7 @@
 
 package com.sosauce.cinnamon.features.phone.presentation.dialer
 
+import android.provider.ContactsContract
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.snapshotFlow
@@ -9,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import com.sosauce.cinnamon.core.datastore.UserPreferences
+import com.sosauce.cinnamon.features.contacts.data.model.toDomain
 import com.sosauce.cinnamon.features.contacts.data.repository.ContactsRepository
 import com.sosauce.cinnamon.features.contacts.domain.CuteContact
 import com.sosauce.cinnamon.features.contacts.presentation.ContactsListItem
@@ -16,6 +18,7 @@ import com.sosauce.cinnamon.features.contacts.presentation.ContactsPager
 import com.sosauce.cinnamon.features.contacts.presentation.toPhoneContactsSelection
 import com.sosauce.cinnamon.features.incall.CallLauncher
 import com.sosauce.cinnamon.features.incall.LaunchCallResult
+import com.sosauce.cinnamon.features.phone.data.repository.CallLogsRepository
 import com.sosauce.cinnamon.features.phone.domain.SimChoice
 import com.sosauce.cinnamon.features.phone.domain.SimPickerState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,6 +35,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -42,7 +46,8 @@ class DialerViewModel(
     private val prefilledNumber: String,
     private val contactsRepository: ContactsRepository,
     private val userPreferences: UserPreferences,
-    private val callLauncher: CallLauncher
+    private val callLauncher: CallLauncher,
+    private val callLogsRepository: CallLogsRepository
 ) : ViewModel() {
 
     val textFieldState = TextFieldState(prefilledNumber)
@@ -90,15 +95,37 @@ class DialerViewModel(
      */
     val contacts: Flow<PagingData<ContactsListItem>> = pager.contacts
 
+    /**
+     * Shown while nothing is typed, refreshed when calls are made or received
+     */
+    private val suggestions: Flow<List<CuteContact>> = callLogsRepository
+        .observeCallLogChanges()
+        .onStart { emit(false) }
+        .mapLatest {
+            val ids = callLogsRepository.getSuggestedContactIds()
+            if (ids.isEmpty()) return@mapLatest emptyList()
+
+            val contacts = contactsRepository.getContactsPage(
+                extraSelection = "${ContactsContract.Contacts._ID} IN (${ids.joinToString(",")})",
+                ascending = true,
+                offset = 0,
+                limit = ids.size
+            ).contacts.associateBy { it.id }
+            // Most likely first, not alphabetical
+            ids.mapNotNull { contacts[it]?.toDomain() }
+        }
+
     val state = combine(
         pager.favorites,
         pager.loaded,
-        userPreferences.speedDials
-    ) { favorites, loaded, speedDials ->
+        userPreferences.speedDials,
+        suggestions
+    ) { favorites, loaded, speedDials, suggestions ->
         DialerState(
             isLoading = !loaded || favorites == null,
             favorites = favorites.orEmpty(),
-            speedDials = speedDials
+            speedDials = speedDials,
+            suggestions = suggestions
         )
     }.stateIn(
         viewModelScope,
@@ -143,7 +170,8 @@ data class DialerState(
      * Favorite contacts aren't paged, the others are in [DialerViewModel.contacts]
      */
     val favorites: List<CuteContact> = emptyList(),
-    val speedDials: Map<Int, String> = emptyMap()
+    val speedDials: Map<Int, String> = emptyMap(),
+    val suggestions: List<CuteContact> = emptyList()
 )
 
 sealed interface DialerAction {

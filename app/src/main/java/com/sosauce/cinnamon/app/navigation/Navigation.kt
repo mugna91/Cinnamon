@@ -436,8 +436,9 @@ fun Nav(
                             contacts = contacts,
                             textFieldState = viewModel.textFieldState,
                             onNavigate = backStack::navigate,
-                            onNavigateUp = backStack::navigateBack,
-                            onHandleDialerAction = viewModel::handleDialerAction
+                            onHandleDialerAction = viewModel::handleDialerAction,
+                            // The Dialer tab shows the tabs, a dialer opened with a number doesn't
+                            showTabs = key.prefilledNumber.isEmpty()
                         )
                     }
 

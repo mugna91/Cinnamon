@@ -2,6 +2,8 @@
 
 package com.sosauce.cinnamon.features.phone.presentation.dialer
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -31,6 +34,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -39,6 +43,8 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -63,8 +70,10 @@ import androidx.compose.ui.util.fastMap
 import androidx.paging.compose.LazyPagingItems
 import com.sosauce.cinnamon.R
 import com.sosauce.cinnamon.app.navigation.Screen
+import com.sosauce.cinnamon.core.ui.components.ScreenSelection
 import com.sosauce.cinnamon.core.ui.components.buttons.LongClickButton
 import com.sosauce.cinnamon.core.ui.components.items.CuteListItem
+import com.sosauce.cinnamon.core.utils.LazyListKeys
 import com.sosauce.cinnamon.core.utils.backspace
 import com.sosauce.cinnamon.core.utils.rememberFocusRequester
 import com.sosauce.cinnamon.features.contacts.domain.CuteContact
@@ -74,6 +83,7 @@ import com.sosauce.cinnamon.features.contacts.presentation.components.FavoriteCo
 import com.sosauce.cinnamon.features.contacts.presentation.components.dialogs.NumberPickerDialog
 import com.sosauce.cinnamon.features.contacts.presentation.contactsList
 import com.sosauce.cinnamon.features.incall.presentation.components.DisableSoftKeyboard
+import com.sosauce.nekobites.animations.AnimatedFab
 import com.sosauce.nekobites.components.LoadingBox
 import com.sosauce.nekobites.components.NoXFound
 
@@ -83,8 +93,8 @@ fun SharedTransitionScope.DialerScreen(
     contacts: LazyPagingItems<ContactsListItem>,
     textFieldState: TextFieldState,
     onNavigate: (Screen) -> Unit,
-    onNavigateUp: () -> Unit,
-    onHandleDialerAction: (DialerAction) -> Unit
+    onHandleDialerAction: (DialerAction) -> Unit,
+    showTabs: Boolean
 ) {
     val dialpadLayout = listOf(
         listOf("1", "2", "3"),
@@ -119,177 +129,228 @@ fun SharedTransitionScope.DialerScreen(
     }
 
 
+    // The dialpad can be collapsed into its button, to see more of the list
+    var expanded by remember { mutableStateOf(true) }
+    val morph = remember { DialpadMorph() }
+    LaunchedEffect(expanded) { morph.animateTo(expanded) }
+    val isDialpadShown by remember { derivedStateOf { expanded || !morph.isCollapsed } }
+
+    BackHandler(enabled = expanded) { expanded = false }
+    val collapseOnScroll = rememberCollapseOnScroll { expanded = false }
+
     Scaffold(
         bottomBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-                    )
-                    .navigationBarsPadding()
-                    // The list scrolls behind the dialpad: being a pointer input target makes touches that
-                    // miss a key (gaps, rounded corners) stop here instead of reaching the contacts below.
-                    // Nothing is consumed: that would cancel the keys' own taps.
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) awaitPointerEvent()
-                        }
-                    }
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    contentAlignment = Alignment.BottomEnd,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    DisableSoftKeyboard {
-                        TextField(
-                            state = textFieldState,
-                            lineLimits = TextFieldLineLimits.SingleLine,
-                            shape = RoundedCornerShape(50.dp),
-                            modifier = Modifier
-                                .padding(10.dp)
+                    Box(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .then(morph.buttonModifier)
+                    ) {
+                        AnimatedFab(
+                            onClick = { expanded = true },
+                            icon = R.drawable.dialpad
+                        )
+                    }
+
+                    if (isDialpadShown) {
+                        Column(
+                            modifier = morph.dialpadModifier
                                 .fillMaxWidth()
-                                .focusRequester(focusRequester),
-                            colors = TextFieldDefaults.colors(
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent,
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            ),
-                            placeholder = {
-                                Text(
-                                    text = stringResource(R.string.enter_number)
+                                .background(
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
                                 )
-                            },
-                            leadingIcon = {
-                                IconButton(
-                                    onClick = onNavigateUp,
-                                    shapes = IconButtonDefaults.shapes()
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.back),
-                                        contentDescription = null
-                                    )
+                                // The tabs below handle the navigation bar
+                                .then(if (showTabs) Modifier else Modifier.navigationBarsPadding())
+                                // The list scrolls behind the dialpad: being a pointer input target makes touches that
+                                // miss a key (gaps, rounded corners) stop here instead of reaching the contacts below.
+                                // Nothing is consumed: that would cancel the keys' own taps.
+                                .pointerInput(Unit) {
+                                    awaitPointerEventScope {
+                                        while (true) awaitPointerEvent()
+                                    }
                                 }
-                            },
-                            trailingIcon = {
-                                // Tap deletes one digit, long press clears the whole number
-                                val canDelete = textFieldState.text.isNotEmpty()
-                                Box(
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .combinedClickable(
-                                            enabled = canDelete,
-                                            role = Role.Button,
-                                            onClick = { textFieldState.backspace() },
-                                            onLongClick = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                textFieldState.clearText()
-                                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                DisableSoftKeyboard {
+                                    TextField(
+                                        state = textFieldState,
+                                        lineLimits = TextFieldLineLimits.SingleLine,
+                                        shape = RoundedCornerShape(50.dp),
+                                        modifier = Modifier
+                                            .padding(10.dp)
+                                            .fillMaxWidth()
+                                            .focusRequester(focusRequester),
+                                        colors = TextFieldDefaults.colors(
+                                            focusedIndicatorColor = Color.Transparent,
+                                            unfocusedIndicatorColor = Color.Transparent,
+                                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                                         ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.backspace),
-                                        contentDescription = stringResource(R.string.backspace),
-                                        tint = if (canDelete) LocalContentColor.current
-                                        else LocalContentColor.current.copy(alpha = 0.38f)
+                                        placeholder = {
+                                            Text(
+                                                text = stringResource(R.string.enter_number)
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            IconButton(
+                                                onClick = { expanded = false },
+                                                shapes = IconButtonDefaults.shapes()
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.keyboard_down),
+                                                    contentDescription = stringResource(R.string.hide_dialpad)
+                                                )
+                                            }
+                                        },
+                                        trailingIcon = {
+                                            // Tap deletes one digit, long press clears the whole number
+                                            val canDelete = textFieldState.text.isNotEmpty()
+                                            Box(
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .size(40.dp)
+                                                    .clip(CircleShape)
+                                                    .combinedClickable(
+                                                        enabled = canDelete,
+                                                        role = Role.Button,
+                                                        onClick = { textFieldState.backspace() },
+                                                        onLongClick = {
+                                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                            textFieldState.clearText()
+                                                        }
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.backspace),
+                                                    contentDescription = stringResource(R.string.backspace),
+                                                    tint = if (canDelete) LocalContentColor.current
+                                                    else LocalContentColor.current.copy(alpha = 0.38f)
+                                                )
+                                            }
+                                        }
                                     )
                                 }
                             }
-                        )
-                    }
-                }
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(horizontal = 5.dp)
-                    ) {
-                        dialpadLayout.fastForEach { rowKeys ->
-                            Row(
-                                modifier = Modifier
-                                    .padding(vertical = 5.dp)
-                                    .fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                rowKeys.fastForEach { number ->
-                                    val letters = t9Map[number] ?: ""
-                                    val speedDialNumber = number.toIntOrNull()?.let { state.speedDials[it] }
-                                    val onLongClick = remember(speedDialNumber) {
-                                        when {
-                                            letters == "+" -> {
-                                                { textFieldState.edit { insert(selection.start, "+") } }
-                                            }
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.padding(horizontal = 5.dp)
+                                ) {
+                                    dialpadLayout.fastForEach { rowKeys ->
+                                        Row(
+                                            modifier = Modifier
+                                                .padding(vertical = 5.dp)
+                                                .fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            rowKeys.fastForEach { number ->
+                                                val letters = t9Map[number] ?: ""
+                                                val speedDialNumber = number.toIntOrNull()?.let { state.speedDials[it] }
+                                                val onLongClick = remember(speedDialNumber) {
+                                                    when {
+                                                        letters == "+" -> {
+                                                            { textFieldState.edit { insert(selection.start, "+") } }
+                                                        }
 
-                                            speedDialNumber != null -> {
-                                                {
-                                                    if (textFieldState.text.isEmpty()) {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                        onHandleDialerAction(DialerAction.CallNumber(speedDialNumber))
-                                                    } else {
+                                                        speedDialNumber != null -> {
+                                                            {
+                                                                if (textFieldState.text.isEmpty()) {
+                                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                                    onHandleDialerAction(DialerAction.CallNumber(speedDialNumber))
+                                                                } else {
+                                                                    textFieldState.edit {
+                                                                        insert(textFieldState.text.length, number)
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+
+                                                        else -> null
+                                                    }
+                                                }
+
+                                                LongClickButton(
+                                                    onClick = {
                                                         textFieldState.edit {
                                                             insert(textFieldState.text.length, number)
                                                         }
+                                                    },
+                                                    onLongClick = onLongClick,
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(64.dp),
+                                                    contentPadding = ButtonDefaults.ContentPadding,
+                                                    colors = ButtonDefaults.buttonColors(
+                                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                        contentColor = contentColorFor(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                                    )
+                                                ) {
+                                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                        Text(
+                                                            text = number,
+                                                            style = MaterialTheme.typography.headlineSmallEmphasized.copy(
+                                                                fontWeight = FontWeight.ExtraBold
+                                                            )
+                                                        )
+                                                        Text(
+                                                            text = letters,
+                                                            style = MaterialTheme.typography.labelSmallEmphasized.copy(
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                fontWeight = FontWeight.SemiBold
+                                                            )
+                                                        )
                                                     }
                                                 }
                                             }
-
-                                            else -> null
                                         }
                                     }
-
-                                    LongClickButton(
-                                        onClick = {
-                                            textFieldState.edit {
-                                                insert(textFieldState.text.length, number)
-                                            }
-                                        },
-                                        onLongClick = onLongClick,
+                                    FilledIconButton(
+                                        onClick = { onHandleDialerAction(DialerAction.CallNumber(textFieldState.text.toString())) },
+                                        shapes = IconButtonDefaults.shapes(),
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .height(64.dp),
-                                        contentPadding = ButtonDefaults.ContentPadding,
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                            contentColor = contentColorFor(MaterialTheme.colorScheme.surfaceContainerHighest)
-                                        )
+                                            .padding(top = 10.dp)
+                                            .fillMaxWidth(0.5f)
+                                            .align(Alignment.CenterHorizontally)
+                                            .size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)),
+                                        enabled = textFieldState.text.isNotBlank()
                                     ) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Text(
-                                                text = number,
-                                                style = MaterialTheme.typography.headlineSmallEmphasized.copy(
-                                                    fontWeight = FontWeight.ExtraBold
-                                                )
-                                            )
-                                            Text(
-                                                text = letters,
-                                                style = MaterialTheme.typography.labelSmallEmphasized.copy(
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    fontWeight = FontWeight.SemiBold
-                                                )
-                                            )
-                                        }
+                                        Icon(
+                                            painter = painterResource(R.drawable.call),
+                                            contentDescription = stringResource(R.string.call)
+                                        )
                                     }
                                 }
                             }
                         }
-                        FilledIconButton(
-                            onClick = { onHandleDialerAction(DialerAction.CallNumber(textFieldState.text.toString())) },
-                            shapes = IconButtonDefaults.shapes(),
-                            modifier = Modifier
-                                .padding(top = 10.dp)
-                                .fillMaxWidth(0.5f)
-                                .align(Alignment.CenterHorizontally)
-                                .size(IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)),
-                            enabled = textFieldState.text.isNotBlank()
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.call),
-                                contentDescription = stringResource(R.string.call)
+                    }
+                }
+
+                // Switching tab doesn't need the dialpad out of the way. No search bar: the dialpad
+                // is the search here.
+                if (showTabs) {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shadowElevation = 8.dp,
+                        modifier = Modifier
+                            .padding(top = 6.dp)
+                            .navigationBarsPadding()
+                            .fillMaxWidth(0.9f)
+                    ) {
+                        SharedTransitionLayout(modifier = Modifier.padding(8.dp)) {
+                            ScreenSelection(
+                                onNavigate = onNavigate,
+                                dismiss = {}
                             )
                         }
                     }
@@ -302,7 +363,9 @@ fun SharedTransitionScope.DialerScreen(
         ) {
             LazyColumn(
                 contentPadding = paddingValues,
-                modifier = Modifier.padding(horizontal = 10.dp)
+                modifier = Modifier
+                    .padding(horizontal = 10.dp)
+                    .nestedScroll(collapseOnScroll)
             ) {
                 val onContactClick: (CuteContact) -> Unit = { contact ->
                     if (contact.phoneNumbers.size > 1) {
@@ -312,6 +375,31 @@ fun SharedTransitionScope.DialerScreen(
                             onHandleDialerAction(DialerAction.CallNumber(it.number))
                         }
                     }
+                }
+
+                // Nothing typed: suggestions, like the Phone app, instead of the whole address book
+                if (textFieldState.text.isEmpty() && state.suggestions.isNotEmpty()) {
+                    item(LazyListKeys.SUGGESTIONS) {
+                        Text(
+                            text = stringResource(R.string.suggested),
+                            style = MaterialTheme.typography.bodyLargeEmphasized.copy(
+                                color = MaterialTheme.colorScheme.primary
+                            ),
+                            modifier = Modifier
+                                .padding(horizontal = 20.dp, vertical = 10.dp)
+                                .animateItem()
+                        )
+                    }
+                    items(state.suggestions, key = { it.id }) { contact ->
+                        ContactListItem(
+                            modifier = Modifier.animateItem(),
+                            contact = contact,
+                            isSelected = false,
+                            onClick = { onContactClick(contact) },
+                            showNumber = true
+                        )
+                    }
+                    return@LazyColumn
                 }
 
                 contactsList(
