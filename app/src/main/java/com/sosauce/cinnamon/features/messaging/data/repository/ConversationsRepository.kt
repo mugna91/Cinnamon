@@ -2,12 +2,10 @@
 
 package com.sosauce.cinnamon.features.messaging.data.repository
 
-import android.content.ContentUris
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.os.Build
-import android.provider.BaseColumns
 import android.provider.BlockedNumberContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.PhoneLookup
@@ -15,6 +13,7 @@ import android.provider.Telephony
 import android.provider.Telephony.Mms
 import android.provider.Telephony.MmsSms
 import android.telephony.PhoneNumberUtils
+import android.telephony.TelephonyManager
 import androidx.compose.ui.util.fastMap
 import androidx.core.content.contentValuesOf
 import androidx.core.net.toUri
@@ -25,6 +24,7 @@ import com.sosauce.cinnamon.core.utils.observe
 import com.sosauce.cinnamon.features.messaging.data.model.CuteConversationEntity
 import com.sosauce.cinnamon.features.messaging.data.model.MessagesPage
 import com.sosauce.cinnamon.features.messaging.domain.Participant
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -91,15 +91,15 @@ class ConversationsRepository(private val context: Context) {
     ): List<CuteConversationEntity> {
         if (!PermissionUtils.isDefaultSmsApp(context)) return emptyList()
 
-        val conversations = mutableListOf<CuteConversationEntity>()
+        val rows = mutableListOf<ThreadRow>()
 
         queryThreads(extraSelection, extraSelectionArgs)?.use { cursor ->
             while (cursor.moveToNext()) {
-                conversations.add(cursor.readConversation())
+                rows.add(cursor.readThreadRow())
             }
         }
 
-        return conversations
+        return buildConversations(rows)
     }
 
     fun observeConversationChanges(): Flow<Boolean> =
@@ -115,19 +115,19 @@ class ConversationsRepository(private val context: Context) {
         offset: Int,
         limit: Int
     ): MessagesPage<CuteConversationEntity> = withContext(Dispatchers.IO) {
-        val conversations = mutableListOf<CuteConversationEntity>()
+        val rows = mutableListOf<ThreadRow>()
         var totalCount = 0
 
         queryThreads(extraSelection, emptyArray())?.use { cursor ->
             totalCount = cursor.count
             if (limit > 0 && cursor.moveToPosition(offset)) {
                 do {
-                    conversations.add(cursor.readConversation())
-                } while (conversations.size < limit && cursor.moveToNext())
+                    rows.add(cursor.readThreadRow())
+                } while (rows.size < limit && cursor.moveToNext())
             }
         }
 
-        MessagesPage(messages = conversations, totalCount = totalCount)
+        MessagesPage(messages = buildConversations(rows), totalCount = totalCount)
     }
 
     /**
@@ -318,38 +318,224 @@ class ConversationsRepository(private val context: Context) {
         )
     }
 
-    private fun Cursor.readConversation(): CuteConversationEntity {
-        val threadId = getLong(getColumnIndexOrThrow(Telephony.Threads._ID))
-        val date = getLong(getColumnIndexOrThrow(Telephony.Threads.DATE))
-        val read = getInt(getColumnIndexOrThrow(Telephony.Threads.READ)) != 0
-        val systemSnippet = getString(getColumnIndexOrThrow(Telephony.Threads.SNIPPET))
-        val snippet = if (systemSnippet.isNullOrBlank()) {
-            getMmsThreadSnippet(threadId)
-        } else {
-            systemSnippet
-        }
-        val participants = getString(getColumnIndexOrThrow(Telephony.Threads.RECIPIENT_IDS))
-            .split(" ")
-            .fastMap { it.getNumberForId() }
-            .fastMap { getParticipantDetails(it) }
+    private class ThreadRow(
+        val threadId: Long,
+        val date: Long,
+        val read: Boolean,
+        val snippet: String?,
+        val recipientIds: List<String>
+    )
 
-        return CuteConversationEntity(
-            threadId = threadId,
-            participants = participants,
-            snippet = snippet,
-            date = date,
-            read = read,
-            unreadCount = if (read) 0 else getUnreadCount(threadId)
-        )
+    private fun Cursor.readThreadRow() = ThreadRow(
+        threadId = getLong(getColumnIndexOrThrow(Telephony.Threads._ID)),
+        date = getLong(getColumnIndexOrThrow(Telephony.Threads.DATE)),
+        read = getInt(getColumnIndexOrThrow(Telephony.Threads.READ)) != 0,
+        snippet = getString(getColumnIndexOrThrow(Telephony.Threads.SNIPPET)),
+        recipientIds = getString(getColumnIndexOrThrow(Telephony.Threads.RECIPIENT_IDS))
+            .orEmpty()
+            .split(" ")
+    )
+
+    /**
+     * Resolves addresses, contacts, blocked state and unread counts of all [rows] with a few bulk
+     * queries, instead of several queries per conversation.
+     */
+    private fun buildConversations(rows: List<ThreadRow>): List<CuteConversationEntity> {
+        if (rows.isEmpty()) return emptyList()
+
+        val addresses = getAddresses(rows.flatMap { it.recipientIds }.toSet())
+        val countryIso = currentCountryIso()
+        val isBlocked = blockedNumberMatcher(countryIso)
+        val participants = getParticipants(addresses.values.toSet(), countryIso, isBlocked)
+        val unreadCounts = getUnreadCounts(rows.filterNot { it.read }.map { it.threadId })
+
+        return rows.fastMap { row ->
+            CuteConversationEntity(
+                threadId = row.threadId,
+                participants = row.recipientIds.fastMap { id ->
+                    val number = addresses[id].orEmpty()
+                    participants[number] ?: getParticipantDetails(number, isBlocked)
+                },
+                snippet = if (row.snippet.isNullOrBlank()) getMmsThreadSnippet(row.threadId) else row.snippet,
+                date = row.date,
+                read = row.read,
+                unreadCount = if (row.read) 0 else unreadCounts[row.threadId] ?: 0
+            )
+        }
     }
 
+    /**
+     * recipient id -> address
+     */
+    private fun getAddresses(ids: Set<String>): Map<String, String> {
+        val addresses = mutableMapOf<String, String>()
 
-    private fun getParticipantDetails(number: String): Participant {
+        ids.filter { it.isNotBlank() }.chunked(MAX_SQL_ARGS).forEach { chunk ->
+            context.contentResolver.query(
+                Uri.withAppendedPath(MmsSms.CONTENT_URI, "canonical-addresses"),
+                arrayOf(
+                    Telephony.CanonicalAddressesColumns._ID,
+                    Telephony.CanonicalAddressesColumns.ADDRESS
+                ),
+                "${Telephony.CanonicalAddressesColumns._ID} IN (${chunk.joinToString(",") { "?" }})",
+                chunk.toTypedArray(),
+                null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    addresses[cursor.getString(0)] = cursor.getString(1).orEmpty()
+                }
+            }
+        }
+
+        return addresses
+    }
+
+    /**
+     * number -> participant, for the numbers saved in a contact with a normalized number.
+     * Numbers missing from the map need a [getParticipantDetails] lookup.
+     */
+    private fun getParticipants(
+        numbers: Set<String>,
+        countryIso: String,
+        isBlocked: (String) -> Boolean
+    ): Map<String, Participant> {
+        val byE164 = numbers
+            .filter { it.isNotEmpty() }
+            .groupBy { PhoneNumberUtils.formatNumberToE164(it, countryIso) }
+            .filterKeys { it != null }
+        if (byE164.isEmpty()) return emptyMap()
+
+        val participants = mutableMapOf<String, Participant>()
+
+        runCatching {
+            byE164.keys.filterNotNull().chunked(MAX_SQL_ARGS).forEach { chunk ->
+                context.contentResolver.query(
+                    Phone.CONTENT_URI,
+                    arrayOf(
+                        Phone.NORMALIZED_NUMBER,
+                        Phone.DISPLAY_NAME,
+                        Phone.PHOTO_THUMBNAIL_URI,
+                        Phone.PHOTO_URI,
+                        Phone.CONTACT_ID
+                    ),
+                    "${Phone.NORMALIZED_NUMBER} IN (${chunk.joinToString(",") { "?" }})",
+                    chunk.toTypedArray(),
+                    null
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        byE164[cursor.getString(0)]?.forEach { number ->
+                            participants.getOrPut(number) {
+                                Participant(
+                                    rawNumber = number,
+                                    displayName = cursor.getString(1) ?: number.beautifyNumber(),
+                                    photoUriString = cursor.getString(2),
+                                    hqPhotoUriString = cursor.getString(3),
+                                    isBlocked = isBlocked(number),
+                                    contactId = cursor.getLong(4)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return participants
+    }
+
+    /**
+     * Reads the blocked numbers once, matching like [BlockedNumberContract.isBlocked] does
+     * (original number or E.164 form), and falls back to it if the list can't be read.
+     */
+    private fun blockedNumberMatcher(countryIso: String): (String) -> Boolean {
+        if (!BlockedNumberContract.canCurrentUserBlockNumbers(context)) return { false }
+
+        val originals = mutableSetOf<String>()
+        val e164s = mutableSetOf<String>()
+        runCatching {
+            context.contentResolver.query(
+                BlockedNumberContract.BlockedNumbers.CONTENT_URI,
+                arrayOf(
+                    BlockedNumberContract.BlockedNumbers.COLUMN_ORIGINAL_NUMBER,
+                    BlockedNumberContract.BlockedNumbers.COLUMN_E164_NUMBER
+                ),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    cursor.getString(0)?.let(originals::add)
+                    cursor.getString(1)?.takeIf { it.isNotEmpty() }?.let(e164s::add)
+                }
+            }
+        }.onFailure {
+            return { number -> number.isNotEmpty() && BlockedNumberContract.isBlocked(context, number) }
+        }
+
+        if (originals.isEmpty() && e164s.isEmpty()) return { false }
+
+        return { number ->
+            number in originals ||
+                    PhoneNumberUtils.formatNumberToE164(number, countryIso)?.let { it in e164s } == true
+        }
+    }
+
+    private fun currentCountryIso(): String {
+        val telephonyManager = context.getSystemService(TelephonyManager::class.java)
+        return listOfNotNull(
+            telephonyManager?.networkCountryIso,
+            telephonyManager?.simCountryIso,
+            Locale.getDefault().country
+        ).firstOrNull { it.isNotBlank() }.orEmpty().uppercase(Locale.ROOT)
+    }
+
+    /**
+     * threadId -> unread SMS + MMS count
+     */
+    private fun getUnreadCounts(threadIds: List<Long>): Map<Long, Int> {
+        val counts = mutableMapOf<Long, Int>()
+
+        threadIds.chunked(MAX_SQL_ARGS).forEach { chunk ->
+            val selection = "${Telephony.TextBasedSmsColumns.READ} = 0 AND " +
+                    "${Telephony.TextBasedSmsColumns.THREAD_ID} IN (${chunk.joinToString(",") { "?" }})"
+            val args = chunk.fastMap { it.toString() }.toTypedArray()
+
+            listOf(Telephony.Sms.CONTENT_URI, Mms.CONTENT_URI).forEach { uri ->
+                context.contentResolver.query(
+                    uri,
+                    arrayOf(Telephony.TextBasedSmsColumns.THREAD_ID),
+                    selection,
+                    args,
+                    null
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val threadId = cursor.getLong(0)
+                        counts[threadId] = (counts[threadId] ?: 0) + 1
+                    }
+                }
+            }
+        }
+
+        return counts
+    }
+
+    private fun getParticipantDetails(
+        number: String,
+        isBlocked: (String) -> Boolean = ::isBlockedNumber
+    ): Participant {
         if (number.isEmpty()) return Participant(
             rawNumber = number,
             displayName = context.getString(R.string.unknown),
             photoUriString = null,
             isBlocked = false
+        )
+
+        // alphanumeric senders can't be saved in a contact, no need to look them up
+        if (number.none(Char::isDigit)) return Participant(
+            rawNumber = number,
+            displayName = number.beautifyNumber(),
+            photoUriString = null,
+            isBlocked = isBlocked(number)
         )
 
         val uri = Uri.withAppendedPath(
@@ -364,11 +550,7 @@ class ConversationsRepository(private val context: Context) {
             PhoneLookup.CONTACT_ID
         )
 
-        val isBlocked =
-            BlockedNumberContract.canCurrentUserBlockNumbers(context) && BlockedNumberContract.isBlocked(
-                context,
-                number
-            )
+        val isBlocked = isBlocked(number)
 
         context.contentResolver.query(
             uri,
@@ -408,6 +590,12 @@ class ConversationsRepository(private val context: Context) {
     }
 
 
+    private fun isBlockedNumber(number: String) =
+        BlockedNumberContract.canCurrentUserBlockNumbers(context) && BlockedNumberContract.isBlocked(
+            context,
+            number
+        )
+
     private fun String.getNumberForId(): String {
 
         val uri = Uri.withAppendedPath(MmsSms.CONTENT_URI, "canonical-addresses")
@@ -427,23 +615,6 @@ class ConversationsRepository(private val context: Context) {
             }
         }
         return ""
-    }
-
-    private fun getUnreadCount(threadId: Long): Int {
-
-
-        val threadUri = ContentUris.withAppendedId(
-            MmsSms.CONTENT_CONVERSATIONS_URI,
-            threadId
-        )
-
-        return context.contentResolver.query(
-            threadUri,
-            arrayOf(BaseColumns._ID),
-            "${Telephony.TextBasedSmsColumns.READ} = 0",
-            null,
-            null
-        )?.use { it.count } ?: 0
     }
 
     private fun getMmsThreadSnippet(threadId: Long): String {
@@ -534,5 +705,8 @@ class ConversationsRepository(private val context: Context) {
         )
     }
 
-
+    private companion object {
+        // stays under SQLite's 999 bound parameters limit
+        const val MAX_SQL_ARGS = 500
+    }
 }
