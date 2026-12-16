@@ -168,7 +168,7 @@ class ConversationsViewModel(
             pagingSourceFactory = factory
 
             Pager(
-                config = listPagingConfig(PAGE_SIZE),
+                config = listPagingConfig(PAGE_SIZE, initialLoadSize = INITIAL_LOAD_SIZE),
                 pagingSourceFactory = factory
             ).flow.map { pagingData ->
                 pagingData.map { entity ->
@@ -262,6 +262,9 @@ class ConversationsViewModel(
 
     companion object {
         private const val PAGE_SIZE = 30
+
+        // about one screen, the rest is appended right after
+        private const val INITIAL_LOAD_SIZE = 15
     }
 
 }

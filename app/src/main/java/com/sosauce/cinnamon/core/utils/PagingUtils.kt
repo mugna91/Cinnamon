@@ -8,9 +8,9 @@ import kotlin.math.max
 /**
  * Paging config shared by the main lists (contacts, conversations, call logs)
  */
-fun listPagingConfig(pageSize: Int) = PagingConfig(
+fun listPagingConfig(pageSize: Int, initialLoadSize: Int = pageSize) = PagingConfig(
     pageSize = pageSize,
-    initialLoadSize = pageSize,
+    initialLoadSize = initialLoadSize,
     prefetchDistance = pageSize / 2,
     enablePlaceholders = false
 )
