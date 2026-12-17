@@ -11,8 +11,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.lifecycleScope
 import com.sosauce.cinnamon.R
 import com.sosauce.cinnamon.app.navigation.Nav
@@ -75,6 +78,12 @@ class MainActivity : ComponentActivity() {
                             state = rememberSelectOverlayState(),
                             selectLabel = stringResource(R.string.select)
                         ) {
+                            // a text field left focused would bring the keyboard back on return
+                            val focusManager = LocalFocusManager.current
+                            LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+                                focusManager.clearFocus()
+                            }
+
                             Box {
                                 Nav(intent = intent)
                                 StatusBarScrim()
