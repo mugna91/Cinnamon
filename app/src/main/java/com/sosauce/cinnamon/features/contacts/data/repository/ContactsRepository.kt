@@ -592,9 +592,6 @@ class ContactsRepository(
 
         val projection = CONTACT_PROJECTION
 
-        val allPhones = fetchAllPhoneNumbers()
-        val accountNames = fetchAccountNames()
-
         context.contentResolver.query(
             ContactsContract.Contacts.CONTENT_URI,
             projection,
@@ -625,14 +622,25 @@ class ContactsRepository(
                         isFavorite = cursor.getInt(starCol) == 1,
                         thumbnail = cursor.getString(photoCol),
                         photo = cursor.getString(hqPhotoCol),
-                        accountName = accountNames[id] ?: deviceAccountName,
-                        phoneNumbers = allPhones[id] ?: emptyList()
+                        accountName = deviceAccountName,
+                        phoneNumbers = emptyList()
                     )
                 )
             }
         }
 
-        return contacts
+        // a filtered query (e.g. a single contact) only needs the numbers of its own contacts,
+        // not the whole address book with a blocked check per number
+        val ids = extraSelection?.let { contacts.map { it.id } }
+        val allPhones = fetchAllPhoneNumbers(ids)
+        val accountNames = fetchAccountNames(ids)
+
+        return contacts.map {
+            it.copy(
+                accountName = accountNames[it.id] ?: deviceAccountName,
+                phoneNumbers = allPhones[it.id] ?: emptyList()
+            )
+        }
     }
 
     /**
