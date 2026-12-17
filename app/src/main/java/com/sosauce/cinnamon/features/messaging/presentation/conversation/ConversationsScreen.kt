@@ -196,6 +196,12 @@ fun SharedTransitionScope.ConversationsScreen(
                     conversations.refresh()
                 }
             ) {
+                // coming back to this screen, the cached pages reach LazyPagingItems a frame later:
+                // laying out the list without them would reset the restored scroll position
+                if (conversations.itemCount == 0 && conversations.loadState.refresh is LoadState.Loading) {
+                    return@PullToRefreshBox
+                }
+
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize(),
