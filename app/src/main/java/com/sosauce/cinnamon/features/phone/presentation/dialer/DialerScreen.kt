@@ -426,6 +426,9 @@ fun SharedTransitionScope.DialerResults(
                     }
                 }
             }
+            val onContactLongClick: (CuteContact) -> Unit = { contact ->
+                onNavigate(Screen.ContactDetails(contact.id))
+            }
 
             // Nothing typed: suggestions, like the Phone app, instead of the whole address book
             if (showSuggestions && textFieldState.text.isEmpty() && state.suggestions.isNotEmpty()) {
@@ -446,6 +449,7 @@ fun SharedTransitionScope.DialerResults(
                         contact = contact,
                         isSelected = false,
                         onClick = { onContactClick(contact) },
+                        onLongClick = { onContactLongClick(contact) },
                         showNumber = true
                     )
                 }
@@ -515,7 +519,7 @@ fun SharedTransitionScope.DialerResults(
                         contact = contact,
                         isSelected = false,
                         onClick = { onContactClick(contact) },
-                        onLongClick = {},
+                        onLongClick = { onContactLongClick(contact) },
                         showNumber = true
                     )
                 }
@@ -525,6 +529,7 @@ fun SharedTransitionScope.DialerResults(
                     contact = contact,
                     isSelected = false,
                     onClick = { onContactClick(contact) },
+                    onLongClick = { onContactLongClick(contact) },
                     showNumber = true
                 )
             }

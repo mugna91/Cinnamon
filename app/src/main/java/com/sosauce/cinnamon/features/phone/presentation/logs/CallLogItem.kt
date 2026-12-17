@@ -56,6 +56,7 @@ import com.sosauce.cinnamon.core.ui.components.menus.MoreOptionsMenu
 import com.sosauce.cinnamon.core.ui.components.menus.toSelectOverlayActions
 import com.sosauce.cinnamon.core.utils.SwipeAction
 import com.sosauce.cinnamon.core.utils.blockNumbers
+import com.sosauce.cinnamon.core.utils.getContactId
 import com.sosauce.cinnamon.core.utils.getThreadIdOrCreate
 import com.sosauce.cinnamon.features.messaging.presentation.conversation.components.bottombar.MoreOptions
 import com.sosauce.cinnamon.features.phone.domain.CallPresentation
@@ -163,7 +164,23 @@ fun CallLogItem(
                     text = R.string.copy_number
                 )
             )
-            if (!callLog.hasContactAssociated) {
+            if (callLog.hasContactAssociated) {
+                add(
+                    index = 1,
+                    element = MoreOptions(
+                        onClick = {
+                            scope.launch {
+                                val contactId = withContext(Dispatchers.IO) {
+                                    callLog.number.getContactId(context)
+                                }
+                                if (contactId >= 0) onNavigate(Screen.ContactDetails(contactId))
+                            }
+                        },
+                        icon = R.drawable.contact,
+                        text = R.string.view_contact
+                    )
+                )
+            } else {
                 add(
                     index = 1,
                     element = MoreOptions(
