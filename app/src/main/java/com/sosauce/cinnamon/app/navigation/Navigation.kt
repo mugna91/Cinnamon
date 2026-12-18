@@ -9,6 +9,8 @@ import android.provider.ContactsContract
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.background
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -16,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,9 +31,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.NavMetadataKey
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.get
+import androidx.navigation3.runtime.metadata
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.sosauce.cinnamon.R
@@ -40,9 +45,9 @@ import com.sosauce.cinnamon.core.datastore.rememberInitialScreenBlocking
 import com.sosauce.cinnamon.core.ui.ChatColor
 import com.sosauce.cinnamon.core.ui.components.dialogs.CallConfirmationDialog
 import com.sosauce.cinnamon.core.ui.components.dialogs.SimPickerDialog
+import com.sosauce.cinnamon.core.ui.components.searchbars.MainTabs
 import com.sosauce.cinnamon.core.ui.navBackTransition
 import com.sosauce.cinnamon.core.ui.navForwardTransition
-import com.sosauce.cinnamon.core.ui.tabSwitchTransition
 import com.sosauce.cinnamon.core.utils.LocalScreen
 import com.sosauce.cinnamon.core.utils.createDefaultDialerIntent
 import com.sosauce.cinnamon.core.utils.createDefaultSmsIntent
@@ -97,6 +102,20 @@ import com.sosauce.nekobites.helpers.ObserveAsEvents
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
+private data object TabIndex : NavMetadataKey<Int>
+
+// A dialer opened with a number is a screen of its own, not the Dialer tab
+private fun tabMetadata(screen: Screen) = metadata {
+    val isTab = screen !is Screen.Dialer || screen.prefilledNumber.isEmpty()
+    put(TabIndex, if (isTab) MainTabs.indexOfFirst { it::class == screen::class } else -1)
+}
+
+private fun AnimatedContentTransitionScope<Scene<NavKey>>.tabTransition(): ContentTransform? {
+    val from = initialState.metadata[TabIndex] ?: return null
+    val to = targetState.metadata[TabIndex] ?: return null
+    if (from < 0 || to < 0) return null
+    return if (to < from) navBackTransition() else navForwardTransition()
+}
 
 @Composable
 fun Nav(
@@ -122,10 +141,6 @@ fun Nav(
 
 
 
-    // Top of the back stack as of the last composition: while a navigation is being composed it's
-    // still the screen we're leaving, which tells tab switches apart from opening a screen
-    val previousTop = remember { arrayOfNulls<NavKey>(1) }
-    SideEffect { previousTop[0] = backStack.lastOrNull() }
 
     CompositionLocalProvider(
         LocalScreen provides (backStack.last() as Screen)
@@ -138,18 +153,12 @@ fun Nav(
                     rememberSaveableStateHolderNavEntryDecorator(),
                     rememberViewModelStoreNavEntryDecorator()
                 ),
-                transitionSpec = {
-                    if (previousTop[0].isMainTab() && backStack.lastOrNull().isMainTab()) {
-                        tabSwitchTransition()
-                    } else {
-                        navForwardTransition()
-                    }
-                },
+                transitionSpec = { tabTransition() ?: navForwardTransition() },
                 predictivePopTransitionSpec = { navBackTransition() },
-                popTransitionSpec = { navBackTransition() },
+                popTransitionSpec = { tabTransition() ?: navBackTransition() },
                 entryProvider = entryProvider {
 
-                    entry<Screen.Contacts> {
+                    entry<Screen.Contacts>(metadata = ::tabMetadata) {
                         CloseAppOnBack()
                         val viewModel = koinViewModel<ContactsViewModel>()
                         val state by viewModel.state.collectAsStateWithLifecycle()
@@ -279,7 +288,7 @@ fun Nav(
                             onHandleContactDetailsAction = viewModel::handleContactDetailsAction
                         )
                     }
-                    entry<Screen.Calls> {
+                    entry<Screen.Calls>(metadata = ::tabMetadata) {
                         CloseAppOnBack()
                         val viewModel = koinViewModel<CallLogsViewModel>()
                         val state by viewModel.state.collectAsStateWithLifecycle()
@@ -328,7 +337,7 @@ fun Nav(
                         )
                     }
 
-                    entry<Screen.Conversations> {
+                    entry<Screen.Conversations>(metadata = ::tabMetadata) {
                         CloseAppOnBack()
 
                         val viewModel = koinViewModel<ConversationsViewModel>()
@@ -441,7 +450,7 @@ fun Nav(
                         )
                     }
 
-                    entry<Screen.Dialer> { key ->
+                    entry<Screen.Dialer>(metadata = ::tabMetadata) { key ->
                         // The Dialer tab, not a dialer opened with a number
                         if (key.prefilledNumber.isEmpty()) CloseAppOnBack()
                         val viewModel = koinViewModel<DialerViewModel>(
@@ -690,9 +699,3 @@ private fun CloseAppOnBack() {
     }
 }
 
-// The screens of the bottom tabs (a dialer opened with a number is a screen of its own)
-private fun NavKey?.isMainTab(): Boolean = when (this) {
-    Screen.Conversations, Screen.Contacts, Screen.Calls -> true
-    is Screen.Dialer -> prefilledNumber.isEmpty()
-    else -> false
-}
