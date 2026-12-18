@@ -19,7 +19,9 @@ import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.rememberDynamicMaterialThemeState
 import com.sosauce.cinnamon.R
 import com.sosauce.cinnamon.core.datastore.rememberAppTheme
+import com.sosauce.cinnamon.core.datastore.rememberContrastLevel
 import com.sosauce.cinnamon.core.datastore.rememberPaletteStyle
+import com.sosauce.cinnamon.core.datastore.rememberSeedColorPreference
 import com.sosauce.cinnamon.core.datastore.rememberUseSystemFont
 import com.sosauce.cinnamon.core.utils.CuteTheme
 import com.sosauce.cinnamon.core.utils.toPaletteStyle
@@ -42,16 +44,20 @@ fun CinnamonTheme(
         CuteTheme.DARK, CuteTheme.AMOLED -> true
         else -> false
     }
-    val seedColor = rememberSeedColor(
+    val wallpaperSeed = rememberSeedColor(
         isDark = isDark
     )
+    val chosenSeed by rememberSeedColorPreference()
+    val contrastLevel by rememberContrastLevel()
+    val seedColor = appSeedColor(chosenSeed, wallpaperSeed)
 
     val state = rememberDynamicMaterialThemeState(
         seedColor = ChatColor.color ?: seedColor,
         isDark = isDark,
         isAmoled = theme == CuteTheme.AMOLED,
         specVersion = ColorSpec.SpecVersion.SPEC_2025,
-        style = paletteStyle.toPaletteStyle()
+        style = paletteStyle.toPaletteStyle(),
+        contrastLevel = contrastLevel.toDouble()
     )
 
     LaunchedEffect(isDark) {

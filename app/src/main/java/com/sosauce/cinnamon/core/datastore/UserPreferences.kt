@@ -28,6 +28,7 @@ import com.sosauce.cinnamon.core.datastore.PreferencesKeys.GROUP_SUBSEQUENT_CALL
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.LAST_CRASH_LOG
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.PINNED_CONVOS
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.SEARCH_MESSAGE_CONTENT
+import com.sosauce.cinnamon.core.datastore.PreferencesKeys.SEED_COLOR
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.SEND_GROUP_AS_MMS
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.SEND_LONG_AS_MMS
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.SETUP_COMPLETED
@@ -158,6 +159,9 @@ class UserPreferences(
             }
         }
     }
+
+    /** ARGB seed of the app's colors, 0 when they come from the wallpaper */
+    val seedColor: Flow<Int> = context.dataStore.data.map { it[SEED_COLOR] ?: 0 }
 
     val blockedPrefixes: Flow<List<BlockRule>> = context.dataStore.data.map { preferences ->
         preferences[BLOCKED_PREFIXES].orEmpty().mapNotNull(BlockRule::decode).sortedBy { it.prefix }

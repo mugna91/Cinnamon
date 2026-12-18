@@ -33,6 +33,8 @@ data object PreferencesKeys {
     val THEME = stringPreferencesKey("theme")
     val USE_SYSTEM_FONT = booleanPreferencesKey("use_sys_font")
     val PALETTE_STYLE = stringPreferencesKey("PALETTE_STYLE")
+    val SEED_COLOR = intPreferencesKey("SEED_COLOR") // ARGB, 0 = from the wallpaper
+    val CONTRAST_LEVEL = floatPreferencesKey("CONTRAST_LEVEL") // 0 standard, 0.5 medium, 1 high
 
     val PINNED_CONVOS = stringSetPreferencesKey("pinned_convos")
     val ARCHIVED_CONVOS = stringSetPreferencesKey("archived_convos")
@@ -88,6 +90,12 @@ fun rememberAppTheme() =
 @Composable
 fun rememberUseSystemFont() =
     rememberPreference(key = PreferencesKeys.USE_SYSTEM_FONT, defaultValue = false)
+
+@Composable
+fun rememberSeedColorPreference() = rememberPreference(key = PreferencesKeys.SEED_COLOR, defaultValue = 0)
+
+@Composable
+fun rememberContrastLevel() = rememberPreference(key = PreferencesKeys.CONTRAST_LEVEL, defaultValue = 0f)
 
 @Composable
 fun rememberPaletteStyle() =

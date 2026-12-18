@@ -43,6 +43,31 @@ fun anyDarkColorScheme(): ColorScheme {
     }
 }
 
+/** The app's blue, the default seed where there are no wallpaper colors (before Android 12) */
+val CinnamonBlue = Color(0xFF3B6FD9)
+
+/** Seeds offered in the settings, besides the wallpaper and a custom color */
+val PresetSeedColors = listOf(
+    CinnamonBlue,
+    Color(0xFF3BAEE3), // light blue
+    Color(0xFF2E9E6B), // green
+    Color(0xFF6750A4), // purple
+    Color(0xFFD9578A), // pink
+    Color(0xFFC8433A), // red
+    Color(0xFFE07B2F), // orange
+    Color(0xFFA0522D)  // cinnamon
+)
+
+/**
+ * The seed the theme is generated from: the [chosen] one (ARGB, 0 = none), else the wallpaper's
+ * where Android has one, else the app's blue
+ */
+fun appSeedColor(chosen: Int, wallpaperSeed: Color): Color = when {
+    chosen != 0 -> Color(chosen)
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> wallpaperSeed
+    else -> CinnamonBlue
+}
+
 object ChatColor {
     var color by mutableStateOf<Color?>(null)
 }
