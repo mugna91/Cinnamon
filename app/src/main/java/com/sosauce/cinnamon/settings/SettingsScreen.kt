@@ -149,11 +149,6 @@ private fun SettingsHome(
     contentPadding: PaddingValues
 ) {
     val colors = MaterialTheme.colorScheme
-    val palettes = listOf(
-        colors.primary,
-        colors.secondary,
-        colors.tertiary
-    )
     val entries = listOf(
         SettingsEntry(
             icon = R.drawable.palette,
@@ -221,12 +216,12 @@ private fun SettingsHome(
         Spacer(Modifier.height(20.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             entries.fastForEachIndexed { index, entry ->
-                val containerColor = palettes[index % palettes.size]
                 SettingsCard(
                     entry = entry,
                     isFirst = index == 0,
                     isLast = index == entries.lastIndex,
-                    badgeContainer = containerColor
+                    // one color for every entry, primary/secondary/tertiary in turn looked uneven
+                    badgeContainer = colors.primaryContainer
                 )
             }
         }
