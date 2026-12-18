@@ -6,6 +6,8 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.ContactsContract
 import android.widget.Toast
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalClipboard
@@ -90,6 +92,8 @@ fun ContactInfos(
     }
 
     var valueToUnblock by remember { mutableStateOf<String?>(null) }
+    // Long press on a number: copy it, or make it the default one
+    var numberMenu by remember { mutableStateOf<String?>(null) }
 
     valueToUnblock?.let { value ->
         BlockUnblockDialog(
@@ -117,7 +121,8 @@ fun ContactInfos(
                             )
                         },
                         onLongClick = {
-                            copyValue(number.number, R.string.number_copied)
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            numberMenu = number.number
                         },
                         shape = CuteListItemDefaults.getItemShape(index, infoItemCount),
                         backgroundColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -155,6 +160,33 @@ fun ContactInfos(
                             ),
                             isDefault = number.isDefault
                         )
+                        DropdownMenu(
+                            expanded = numberMenu == number.number,
+                            onDismissRequest = { numberMenu = null }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.copy_number)) },
+                                leadingIcon = {
+                                    Icon(painterResource(R.drawable.copy), contentDescription = null)
+                                },
+                                onClick = {
+                                    numberMenu = null
+                                    copyValue(number.number, R.string.number_copied)
+                                }
+                            )
+                            if (state.contact.phoneNumbers.size > 1 && !number.isDefault) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.set_as_default)) },
+                                    leadingIcon = {
+                                        Icon(painterResource(R.drawable.favorite), contentDescription = null)
+                                    },
+                                    onClick = {
+                                        numberMenu = null
+                                        onHandleContactDetailsAction(ContactDetailsAction.SetDefaultNumber(number.number))
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
                 state.details.emails.forEachIndexed { index, email ->

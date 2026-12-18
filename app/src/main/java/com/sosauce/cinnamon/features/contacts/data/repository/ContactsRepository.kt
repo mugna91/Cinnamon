@@ -173,6 +173,37 @@ class ContactsRepository(
         }
     }
 
+    /**
+     * Makes [number] the default number of [contactId], the provider clears the previous one.
+     */
+    suspend fun setDefaultNumber(contactId: Long, number: String) = withContext(Dispatchers.IO) {
+        val dataId = context.contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(ContactsContract.CommonDataKinds.Phone._ID, ContactsContract.CommonDataKinds.Phone.NUMBER),
+            "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?",
+            arrayOf(contactId.toString()),
+            null
+        )?.use { cursor ->
+            var match: Long? = null
+            while (match == null && cursor.moveToNext()) {
+                if (PhoneNumberUtils.compare(cursor.getString(1), number)) match = cursor.getLong(0)
+            }
+            match
+        } ?: return@withContext
+
+        runCatching {
+            context.contentResolver.update(
+                ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, dataId),
+                contentValuesOf(
+                    ContactsContract.Data.IS_PRIMARY to 1,
+                    ContactsContract.Data.IS_SUPER_PRIMARY to 1
+                ),
+                null,
+                null
+            )
+        }
+    }
+
     fun observeContactChanges() =
         context.contentResolver.observe(ContactsContract.Contacts.CONTENT_URI)
 

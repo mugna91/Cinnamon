@@ -146,6 +146,12 @@ class ContactDetailsViewModel(
                     }
                 }
             }
+            is ContactDetailsAction.SetDefaultNumber -> {
+                viewModelScope.launch {
+                    contactsRepository.setDefaultNumber(contactId, action.number)
+                }
+            }
+
             is ContactDetailsAction.DeleteContact -> {
                 viewModelScope.launch(Dispatchers.IO) {
                     val settings = state.value.settings
@@ -272,6 +278,7 @@ sealed interface ContactDetailsAction {
     data class BlockContact(val emailsToo: Boolean) : ContactDetailsAction
     data class Unblock(val value: String) : ContactDetailsAction
     data class CallNumber(val number: String) : ContactDetailsAction
+    data class SetDefaultNumber(val number: String) : ContactDetailsAction
     data class PickSim(val sim: SimChoice) : ContactDetailsAction
     data object DismissSimPicker : ContactDetailsAction
 
