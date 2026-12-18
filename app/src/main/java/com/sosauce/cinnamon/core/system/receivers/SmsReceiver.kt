@@ -6,6 +6,8 @@ import android.content.Intent
 import android.provider.Telephony.Sms
 import android.telephony.SubscriptionManager
 import com.sosauce.cinnamon.core.datastore.UserPreferences
+import com.sosauce.cinnamon.core.telephony.blocking.currentCountryIso
+import com.sosauce.cinnamon.core.telephony.blocking.findRuleFor
 import com.sosauce.cinnamon.core.telephony.message.CuteTelephonyManager
 import com.sosauce.cinnamon.core.telephony.message.MessageNotificationManager
 import com.sosauce.cinnamon.core.utils.getThreadIdOrCreate
@@ -39,6 +41,10 @@ class SmsReceiver : BroadcastReceiver(), KoinComponent {
 
         scope.launch(Dispatchers.IO) {
             try {
+                val blockRule = userPreferences.blockedPrefixes.first()
+                    .findRuleFor(address, context.currentCountryIso())
+                if (blockRule?.sms == true) return@launch
+
                 val archived = userPreferences.archivedConversations.first()
                 val threadId = address.getThreadIdOrCreate(context)
                 cuteTelephonyManager.saveSmsToDevice(
