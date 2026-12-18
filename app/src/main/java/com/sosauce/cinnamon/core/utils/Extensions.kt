@@ -48,8 +48,13 @@ import com.sosauce.cinnamon.R
 import com.sosauce.cinnamon.app.navigation.Screen
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.FileNotFoundException
@@ -308,7 +313,27 @@ fun <E, K> List<E>.groupSubsequentlyBy(propertySelector: (E) -> K): List<Pair<E,
 }
 
 
-fun ContentResolver.observe(uri: Uri) = callbackFlow {
+/**
+ * Emits once on collection, then on every change of [uri]. A provider usually notifies several
+ * times for a single operation (sending an SMS updates the sms, threads and conversations tables):
+ * those bursts are merged, so collectors reload once instead of once per notification.
+ */
+@OptIn(FlowPreview::class)
+fun ContentResolver.observe(uri: Uri): Flow<Boolean> = flow {
+    var initial = true
+    emitAll(
+        observeChanges(uri).debounce {
+            if (initial) {
+                initial = false
+                0L
+            } else OBSERVE_BURST_MILLIS
+        }
+    )
+}
+
+private const val OBSERVE_BURST_MILLIS = 120L
+
+private fun ContentResolver.observeChanges(uri: Uri) = callbackFlow {
     val observer = object : ContentObserver(null) {
         override fun onChange(selfChange: Boolean) {
             trySend(selfChange)
