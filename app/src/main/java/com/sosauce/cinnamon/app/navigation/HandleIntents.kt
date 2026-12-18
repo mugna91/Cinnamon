@@ -24,7 +24,9 @@ fun NavBackStack<NavKey>.handleIntent(
         CuteIntents.SHORTCUT_DIALPAD -> add(Screen.Dialer())
         CuteIntents.SHORTCUT_CONTACT_DETAILS -> add(Screen.ContactDetails(intent.getLongExtra("contactId", 0L)))
 
-        Intent.ACTION_DIAL -> {
+        Intent.ACTION_DIAL, Intent.ACTION_VIEW -> {
+            // VIEW is how browsers and other apps open tel: links
+            if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme != "tel") return
             val number = intent.data?.schemeSpecificPart.orEmpty().replace('%', ' ')
             add(Screen.Dialer(number))
         }
