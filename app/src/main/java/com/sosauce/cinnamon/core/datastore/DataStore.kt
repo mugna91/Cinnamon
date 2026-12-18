@@ -62,6 +62,7 @@ data object PreferencesKeys {
     val SEARCH_MESSAGE_CONTENT = booleanPreferencesKey("SEARCH_MESSAGE_CONTENT")
     val SETUP_COMPLETED = booleanPreferencesKey("SETUP_COMPLETED")
     val SPEED_DIALS = stringSetPreferencesKey("speed_dials")
+    val BLOCKED_PREFIXES = stringSetPreferencesKey("blocked_prefixes")
     val CONVERSATION_SWIPE_RIGHT = stringPreferencesKey("CONVERSATION_SWIPE_RIGHT")
     val CONVERSATION_SWIPE_LEFT = stringPreferencesKey("CONVERSATION_SWIPE_LEFT")
     val CONTACT_SWIPE_RIGHT = stringPreferencesKey("CONTACT_SWIPE_RIGHT")

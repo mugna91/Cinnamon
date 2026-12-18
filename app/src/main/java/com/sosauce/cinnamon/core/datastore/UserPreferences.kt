@@ -19,6 +19,7 @@ import com.sosauce.cinnamon.core.datastore.PreferencesKeys.APP_LOCK_PIN_SALT
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.APP_LOCK_TIMEOUT
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.APP_LOCK_USE_BIOMETRICS
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.ARCHIVED_CONVOS
+import com.sosauce.cinnamon.core.datastore.PreferencesKeys.BLOCKED_PREFIXES
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.DEFAULT_MESSAGES_SIM
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.DEFAULT_PHONE_HANDLE_ID
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.ENABLE_DELIVERY_REPORTS
@@ -34,6 +35,7 @@ import com.sosauce.cinnamon.core.datastore.PreferencesKeys.SORT_CONTACTS_ASCENDI
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.SORT_CONVERSATIONS_ASCENDING
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.SORT_LOGS_ASCENDING
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.SPEED_DIALS
+import com.sosauce.cinnamon.core.telephony.blocking.BlockRule
 import com.sosauce.cinnamon.core.utils.copyMutate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -153,6 +155,28 @@ class UserPreferences(
         context.dataStore.edit { preferences ->
             preferences[SPEED_DIALS] = preferences[SPEED_DIALS].orEmpty().copyMutate {
                 removeAll { it.startsWith("$digit:") }
+            }
+        }
+    }
+
+    val blockedPrefixes: Flow<List<BlockRule>> = context.dataStore.data.map { preferences ->
+        preferences[BLOCKED_PREFIXES].orEmpty().mapNotNull(BlockRule::decode).sortedBy { it.prefix }
+    }
+
+    /** Adds [rule], replacing the one with the same prefix */
+    suspend fun saveBlockedPrefix(rule: BlockRule) {
+        context.dataStore.edit { preferences ->
+            preferences[BLOCKED_PREFIXES] = preferences[BLOCKED_PREFIXES].orEmpty().copyMutate {
+                removeAll { BlockRule.decode(it)?.prefix == rule.prefix }
+                add(rule.encode())
+            }
+        }
+    }
+
+    suspend fun removeBlockedPrefix(prefix: String) {
+        context.dataStore.edit { preferences ->
+            preferences[BLOCKED_PREFIXES] = preferences[BLOCKED_PREFIXES].orEmpty().copyMutate {
+                removeAll { BlockRule.decode(it)?.prefix == prefix }
             }
         }
     }
