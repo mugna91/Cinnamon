@@ -351,7 +351,9 @@ private fun InCallState.updateCall(id: String, transform: (CallInfo) -> CallInfo
 }
 
 private fun List<CallInfo>.toState(fallback: InCallState): InCallState {
-    val live = mapNotNull { call -> call.state.priority()?.let { call to it } }
+    // The calls merged into a conference are shown through the conference call
+    val live = filter { it.parentCallId == null }
+        .mapNotNull { call -> call.state.priority()?.let { call to it } }
         .sortedBy { it.second }
         .map { it.first }
     return when {

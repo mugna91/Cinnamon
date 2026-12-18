@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.telecom.PhoneAccountHandle
 import android.telephony.SubscriptionManager
+import com.sosauce.cinnamon.R
 import com.sosauce.cinnamon.core.repository.SimsRepository
 import com.sosauce.cinnamon.core.utils.beautifyNumber
 import com.sosauce.cinnamon.features.incall.CallAudio
@@ -60,7 +61,9 @@ class CallingStateMapper(
             callState = primary.state.toUiState(),
             number = primary.number?.beautifyNumber().orEmpty(),
             callStartMillis = primary.creationTimeMillis,
-            displayName = primary.contactName ?: primary.carrierName,
+            displayName = if (primary.childCallIds.isNotEmpty()) {
+                context.getString(R.string.conference_call)
+            } else primary.contactName ?: primary.carrierName,
             isMuted = audio.isMuted,
             isHolding = primary.state == CallState.HOLDING,
             timeSpentInCall = primary.elapsedSeconds(now),
