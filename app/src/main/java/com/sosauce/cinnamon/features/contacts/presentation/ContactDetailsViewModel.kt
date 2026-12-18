@@ -1,8 +1,10 @@
 package com.sosauce.cinnamon.features.contacts.presentation
 
 import android.app.Application
+import android.content.ContentUris
 import android.media.RingtoneManager
 import android.net.Uri
+import android.provider.ContactsContract
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.util.fastMap
 import androidx.lifecycle.AndroidViewModel
@@ -136,7 +138,14 @@ class ContactDetailsViewModel(
                 }
             }
 
-            is ContactDetailsAction.ShareContact -> {}
+            is ContactDetailsAction.ShareContact -> {
+                viewModelScope.launch {
+                    val contactUri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId)
+                    contactsRepository.getVCardUri(contactUri)?.let {
+                        _events.send(ContactDetailsEvent.ShareContact(it))
+                    }
+                }
+            }
             is ContactDetailsAction.DeleteContact -> {
                 viewModelScope.launch(Dispatchers.IO) {
                     val settings = state.value.settings
@@ -253,6 +262,7 @@ sealed interface ContactDetailsEvent {
     data object RingtoneError : ContactDetailsEvent
 
     data object SendToVoicemailError : ContactDetailsEvent
+    data class ShareContact(val vCardUri: Uri) : ContactDetailsEvent
 }
 
 sealed interface ContactDetailsAction {

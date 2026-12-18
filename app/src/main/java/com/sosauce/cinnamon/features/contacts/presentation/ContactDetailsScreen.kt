@@ -359,9 +359,15 @@ fun SharedTransitionScope.ContactDetailsScreen(
                             Column {
                                 HeaderText(stringResource(R.string.contact_settings))
                                 ContactSettingItem(
+                                    icon = R.drawable.share,
+                                    text = R.string.share_contact,
+                                    shape = CuteListItemDefaults.getItemShape(0, 5),
+                                    onClick = { onHandleContactDetailsAction(ContactDetailsAction.ShareContact) }
+                                )
+                                ContactSettingItem(
                                     icon = R.drawable.add_to_home_screen,
                                     text = R.string.add_to_home_screen,
-                                    shape = CuteListItemDefaults.getItemShape(0, 4),
+                                    shape = CuteListItemDefaults.getItemShape(1, 5),
                                     onClick = {
                                         scope.launch {
                                             val pinned = pinContactShortcut(
@@ -384,7 +390,7 @@ fun SharedTransitionScope.ContactDetailsScreen(
                                             ContactDetailsAction.SetSendToVoicemail(!state.details.sendToVoicemail)
                                         )
                                     },
-                                    shape = CuteListItemDefaults.getItemShape(1, 4),
+                                    shape = CuteListItemDefaults.getItemShape(2, 5),
                                     backgroundColor = MaterialTheme.colorScheme.surfaceContainer,
                                     leadingContent = {
                                         Icon(
@@ -411,14 +417,14 @@ fun SharedTransitionScope.ContactDetailsScreen(
                                 ContactSettingItem(
                                     icon = R.drawable.block,
                                     text = R.string.block,
-                                    shape = CuteListItemDefaults.getItemShape(2, 4),
+                                    shape = CuteListItemDefaults.getItemShape(3, 5),
                                     tint = MaterialTheme.colorScheme.error,
                                     onClick = { showBlockDialog = true }
                                 )
                                 ContactSettingItem(
                                     icon = R.drawable.delete,
                                     text = R.string.delete,
-                                    shape = CuteListItemDefaults.getItemShape(3, 4),
+                                    shape = CuteListItemDefaults.getItemShape(4, 5),
                                     tint = MaterialTheme.colorScheme.error,
                                     onClick = { showDeleteDialog = true }
                                 )

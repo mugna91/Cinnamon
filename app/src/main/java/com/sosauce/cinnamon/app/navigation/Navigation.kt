@@ -5,6 +5,7 @@ package com.sosauce.cinnamon.app.navigation
 import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
+import android.provider.ContactsContract
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -244,6 +245,17 @@ fun Nav(
                                         resources.getString(R.string.send_to_voicemail_error),
                                         Toast.LENGTH_SHORT
                                     ).show()
+                                }
+
+                                is ContactDetailsEvent.ShareContact -> {
+                                    val share = Intent(Intent.ACTION_SEND).apply {
+                                        type = ContactsContract.Contacts.CONTENT_VCARD_TYPE
+                                        putExtra(Intent.EXTRA_STREAM, event.vCardUri)
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(
+                                        Intent.createChooser(share, resources.getString(R.string.share_contact))
+                                    )
                                 }
                             }
                         }
