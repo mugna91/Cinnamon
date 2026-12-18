@@ -19,6 +19,7 @@ fun CuteCallLogEntity.toDomain(context: Context): CuteCallLog {
         CallLog.Calls.OUTGOING_TYPE -> CallType.OUTGOING
         CallLog.Calls.REJECTED_TYPE -> CallType.REJECTED
         CallLog.Calls.INCOMING_TYPE -> CallType.INCOMING
+        CallLog.Calls.BLOCKED_TYPE -> CallType.BLOCKED
         else -> CallType.REJECTED
     }
 

@@ -108,7 +108,7 @@ fun CallLogItem(
         CallType.INCOMING -> R.drawable.arrow_315
         CallType.OUTGOING -> R.drawable.arrow_45
         CallType.MISSED -> R.drawable.call_missed
-        CallType.REJECTED -> R.drawable.block
+        CallType.REJECTED, CallType.BLOCKED -> R.drawable.block
     }
 
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -116,6 +116,7 @@ fun CallLogItem(
         CallType.INCOMING, CallType.OUTGOING -> if (isDarkTheme) Color(0xFF81C784) else Color(0xFF2E7D32)
         CallType.MISSED -> MaterialTheme.colorScheme.error
         CallType.REJECTED -> MaterialTheme.colorScheme.onSurfaceVariant
+        CallType.BLOCKED -> MaterialTheme.colorScheme.error
     }
 
 
