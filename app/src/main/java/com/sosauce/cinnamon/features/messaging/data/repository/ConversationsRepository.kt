@@ -13,18 +13,18 @@ import android.provider.Telephony
 import android.provider.Telephony.Mms
 import android.provider.Telephony.MmsSms
 import android.telephony.PhoneNumberUtils
-import android.telephony.TelephonyManager
 import androidx.compose.ui.util.fastMap
 import androidx.core.content.contentValuesOf
 import androidx.core.net.toUri
 import com.sosauce.cinnamon.R
+import com.sosauce.cinnamon.core.telephony.blocking.blockedNumberMatcher
+import com.sosauce.cinnamon.core.telephony.blocking.currentCountryIso
 import com.sosauce.cinnamon.core.utils.beautifyNumber
 import com.sosauce.cinnamon.core.utils.PermissionUtils
 import com.sosauce.cinnamon.core.utils.observe
 import com.sosauce.cinnamon.features.messaging.data.model.CuteConversationEntity
 import com.sosauce.cinnamon.features.messaging.data.model.MessagesPage
 import com.sosauce.cinnamon.features.messaging.domain.Participant
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -344,8 +344,8 @@ class ConversationsRepository(private val context: Context) {
         if (rows.isEmpty()) return emptyList()
 
         val addresses = getAddresses(rows.flatMap { it.recipientIds }.toSet())
-        val countryIso = currentCountryIso()
-        val isBlocked = blockedNumberMatcher(countryIso)
+        val countryIso = context.currentCountryIso()
+        val isBlocked = context.blockedNumberMatcher(countryIso)
         val participants = getParticipants(addresses.values.toSet(), countryIso, isBlocked)
         val unreadCounts = getUnreadCounts(rows.filterNot { it.read }.map { it.threadId })
 
@@ -441,52 +441,6 @@ class ConversationsRepository(private val context: Context) {
         }
 
         return participants
-    }
-
-    /**
-     * Reads the blocked numbers once, matching like [BlockedNumberContract.isBlocked] does
-     * (original number or E.164 form), and falls back to it if the list can't be read.
-     */
-    private fun blockedNumberMatcher(countryIso: String): (String) -> Boolean {
-        if (!BlockedNumberContract.canCurrentUserBlockNumbers(context)) return { false }
-
-        val originals = mutableSetOf<String>()
-        val e164s = mutableSetOf<String>()
-        runCatching {
-            context.contentResolver.query(
-                BlockedNumberContract.BlockedNumbers.CONTENT_URI,
-                arrayOf(
-                    BlockedNumberContract.BlockedNumbers.COLUMN_ORIGINAL_NUMBER,
-                    BlockedNumberContract.BlockedNumbers.COLUMN_E164_NUMBER
-                ),
-                null,
-                null,
-                null
-            )?.use { cursor ->
-                while (cursor.moveToNext()) {
-                    cursor.getString(0)?.let(originals::add)
-                    cursor.getString(1)?.takeIf { it.isNotEmpty() }?.let(e164s::add)
-                }
-            }
-        }.onFailure {
-            return { number -> number.isNotEmpty() && BlockedNumberContract.isBlocked(context, number) }
-        }
-
-        if (originals.isEmpty() && e164s.isEmpty()) return { false }
-
-        return { number ->
-            number in originals ||
-                    PhoneNumberUtils.formatNumberToE164(number, countryIso)?.let { it in e164s } == true
-        }
-    }
-
-    private fun currentCountryIso(): String {
-        val telephonyManager = context.getSystemService(TelephonyManager::class.java)
-        return listOfNotNull(
-            telephonyManager?.networkCountryIso,
-            telephonyManager?.simCountryIso,
-            Locale.getDefault().country
-        ).firstOrNull { it.isNotBlank() }.orEmpty().uppercase(Locale.ROOT)
     }
 
     /**

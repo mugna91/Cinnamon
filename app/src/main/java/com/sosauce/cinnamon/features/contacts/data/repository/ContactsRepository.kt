@@ -21,6 +21,7 @@ import androidx.compose.ui.util.fastMap
 import androidx.core.content.contentValuesOf
 import androidx.core.net.toUri
 import com.sosauce.cinnamon.R
+import com.sosauce.cinnamon.core.telephony.blocking.blockedNumberMatcher
 import com.sosauce.cinnamon.core.utils.PermissionUtils
 import com.sosauce.cinnamon.core.utils.beautifyNumber
 import com.sosauce.cinnamon.core.utils.blockNumbers
@@ -706,6 +707,7 @@ class ContactsRepository(
             null
         )?.use { cursor ->
 
+            val isBlocked = context.blockedNumberMatcher()
             val idColumn =
                 cursor.getColumnIndexOrThrow(
                     ContactsContract.CommonDataKinds.Phone.CONTACT_ID
@@ -744,7 +746,7 @@ class ContactsRepository(
                         number = number.beautifyNumber(),
                         type = cursor.getInt(typeColumn),
                         isDefault = isDefault,
-                        isBlocked = BlockedNumberContract.isBlocked(context, number),
+                        isBlocked = isBlocked(number),
                         label = cursor.getString(labelColumn)
                     )
                 } else if (isDefault && !existing.isDefault) {
