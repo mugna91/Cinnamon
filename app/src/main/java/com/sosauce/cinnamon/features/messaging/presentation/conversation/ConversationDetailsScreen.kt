@@ -90,6 +90,8 @@ import com.sosauce.cinnamon.core.ui.components.CuteHero
 import com.sosauce.cinnamon.core.ui.components.pagingLoadStates
 import com.sosauce.cinnamon.core.utils.beautifyNumber
 import com.sosauce.cinnamon.core.utils.isEmoji
+import com.sosauce.cinnamon.core.utils.rememberSelectState
+import com.sosauce.cinnamon.core.utils.selectedAsState
 import com.sosauce.cinnamon.features.messaging.data.local.conversationSettings.ConversationSettingActions
 import com.sosauce.cinnamon.features.messaging.domain.CuteMessage
 import com.sosauce.cinnamon.features.messaging.domain.MessageType
@@ -114,7 +116,6 @@ import com.sosauce.nekobites.components.LoadingBox
 import com.sosauce.nekobites.components.SelectOverlayAction
 import com.sosauce.nekobites.components.SelectOverlayItem
 import com.sosauce.sweetselect.SweetSelectState
-import com.sosauce.sweetselect.rememberSweetSelectState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
@@ -136,7 +137,7 @@ fun SharedTransitionScope.ConversationDetailsScreen(
 ) {
 
     val listState = rememberLazyListState()
-    val sweetSelectState = rememberSweetSelectState<CuteMessage>()
+    val sweetSelectState = rememberSelectState<CuteMessage>()
     val lifecycleOwner = LocalLifecycleOwner.current
     var chatFontScale by rememberChatZoomScale()
     val pinchToZoom by rememberEnablePinchToZoom()
@@ -473,7 +474,7 @@ private fun LazyItemScope.ConversationMessageItem(
         else -> SandwichPosition.SOLO
     }
 
-    val isSelected by sweetSelectState.isSelectedAsState(message)
+    val isSelected by sweetSelectState.selectedAsState(message)
     var isTimestampVisible by remember { mutableStateOf(false) }
 
     Column(Modifier.animateItem()) {
@@ -762,7 +763,7 @@ private fun GroupChatPreview() {
     }.asReversed()
 
     CinnamonTheme {
-        val sweetSelectState = rememberSweetSelectState<CuteMessage>()
+        val sweetSelectState = rememberSelectState<CuteMessage>()
         val senderOf: (CuteMessage) -> Participant? = { message ->
             participants.firstOrNull { it.rawNumber == message.senderAddress }
         }

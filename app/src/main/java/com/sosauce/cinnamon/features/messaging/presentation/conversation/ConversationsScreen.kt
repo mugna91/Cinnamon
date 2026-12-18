@@ -57,6 +57,8 @@ import com.sosauce.cinnamon.core.ui.components.searchbars.MainSearchbar
 import com.sosauce.cinnamon.core.utils.LazyListKeys
 import com.sosauce.cinnamon.core.utils.LocalScreen
 import com.sosauce.cinnamon.core.utils.PermissionUtils
+import com.sosauce.cinnamon.core.utils.rememberSelectState
+import com.sosauce.cinnamon.core.utils.selectedAsState
 import com.sosauce.cinnamon.core.utils.selfAlignHorizontally
 import com.sosauce.cinnamon.features.messaging.domain.CuteConversation
 import com.sosauce.cinnamon.features.messaging.presentation.conversation.components.Conversation
@@ -70,7 +72,6 @@ import com.sosauce.nekobites.components.NoXFound
 import com.sosauce.nekobites.components.SelectOverlayAction
 import com.sosauce.nekobites.components.SelectOverlayItem
 import com.sosauce.sweetselect.SweetSelectState
-import com.sosauce.sweetselect.rememberSweetSelectState
 import dev.chrisbanes.haze.ExperimentalHazeApi
 
 @Composable
@@ -83,7 +84,7 @@ fun SharedTransitionScope.ConversationsScreen(
     onHandleConversationsAction: (ConversationsAction) -> Unit
 ) {
     val listState = rememberLazyListState()
-    val sweetSelectState = rememberSweetSelectState<CuteConversation>()
+    val sweetSelectState = rememberSelectState<CuteConversation>()
     val isDefaultSmsApp by PermissionUtils.observeHasDefaultApp(PermissionUtils.SMS)
     val swipeRight by rememberConversationSwipeRight()
     val swipeLeft by rememberConversationSwipeLeft()
@@ -312,7 +313,7 @@ private fun LazyListScope.threadsList(
                 contentType = { "pinned" }
             ) { conversation ->
 
-                val isSelected by sweetSelectState.isSelectedAsState(conversation)
+                val isSelected by sweetSelectState.selectedAsState(conversation)
 
                 SelectOverlayItem(
                     modifier = Modifier
@@ -359,7 +360,7 @@ private fun LazyListScope.threadsList(
         ) { index ->
             val conversation = conversationAt(index) ?: return@items
 
-            val isSelected by sweetSelectState.isSelectedAsState(conversation)
+            val isSelected by sweetSelectState.selectedAsState(conversation)
 
             SelectOverlayItem(
                 modifier = Modifier.animateItem(),

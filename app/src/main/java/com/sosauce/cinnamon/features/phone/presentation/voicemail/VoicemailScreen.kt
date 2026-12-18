@@ -35,11 +35,12 @@ import com.sosauce.cinnamon.core.ui.barsContentTransform
 import com.sosauce.cinnamon.core.ui.components.SelectedBarSurface
 import com.sosauce.cinnamon.core.ui.components.buttons.CuteNavigationButton
 import com.sosauce.cinnamon.core.ui.components.searchbars.SimpleSearchbar
+import com.sosauce.cinnamon.core.utils.rememberSelectState
+import com.sosauce.cinnamon.core.utils.selectedAsState
 import com.sosauce.cinnamon.core.utils.selfAlignHorizontally
 import com.sosauce.cinnamon.features.phone.domain.CuteVoicemail
 import com.sosauce.nekobites.components.LoadingBox
 import com.sosauce.nekobites.components.NoXFound
-import com.sosauce.sweetselect.rememberSweetSelectState
 
 @Composable
 fun VoicemailScreen(
@@ -62,7 +63,7 @@ fun VoicemailScreen(
     }
     var isVoicemailPlaying by remember { mutableStateOf(false) }
     var activeVoicemail by remember { mutableStateOf<CuteVoicemail?>(null) }
-    val sweetSelectState = rememberSweetSelectState<CuteVoicemail>()
+    val sweetSelectState = rememberSelectState<CuteVoicemail>()
 
 
 
@@ -142,7 +143,7 @@ fun VoicemailScreen(
                         contentType = { "voicemail" }
                     ) { voicemail ->
 
-                        val isSelected by sweetSelectState.isSelectedAsState(voicemail)
+                        val isSelected by sweetSelectState.selectedAsState(voicemail)
 
                         VoicemailItem(
                             modifier = Modifier.animateItem(),

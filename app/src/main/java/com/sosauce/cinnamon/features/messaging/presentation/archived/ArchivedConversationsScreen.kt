@@ -22,13 +22,13 @@ import com.sosauce.cinnamon.core.ui.barsContentTransform
 import com.sosauce.cinnamon.core.ui.components.ConversationsSelectedBar
 import com.sosauce.cinnamon.core.ui.components.buttons.CuteNavigationButtonSurface
 import com.sosauce.cinnamon.core.ui.components.searchbars.SimpleSearchbar
+import com.sosauce.cinnamon.core.utils.rememberSelectState
 import com.sosauce.cinnamon.core.utils.selfAlignHorizontally
 import com.sosauce.cinnamon.features.messaging.domain.CuteConversation
 import com.sosauce.cinnamon.features.messaging.presentation.conversation.ConversationsAction
 import com.sosauce.cinnamon.features.messaging.presentation.conversation.components.dialogs.DeleteConversationsDialog
 import com.sosauce.cinnamon.features.messaging.presentation.conversation.threadsList
 import com.sosauce.nekobites.components.NoXFound
-import com.sosauce.sweetselect.rememberSweetSelectState
 
 @Composable
 fun SharedTransitionScope.ArchivedConversationsScreen(
@@ -39,7 +39,7 @@ fun SharedTransitionScope.ArchivedConversationsScreen(
     onHandleThreadsAction: (ConversationsAction) -> Unit
 ) {
 
-    val sweetSelectState = rememberSweetSelectState<CuteConversation>()
+    val sweetSelectState = rememberSelectState<CuteConversation>()
     val swipeRight by rememberConversationSwipeRight()
     val swipeLeft by rememberConversationSwipeLeft()
     var showDeleteConversationsDialog by remember { mutableStateOf(false) }

@@ -54,13 +54,14 @@ import com.sosauce.cinnamon.core.ui.components.pagingLoadStates
 import com.sosauce.cinnamon.core.ui.components.searchbars.MainSearchbar
 import com.sosauce.cinnamon.core.utils.LazyListKeys
 import com.sosauce.cinnamon.core.utils.PermissionUtils
+import com.sosauce.cinnamon.core.utils.rememberSelectState
+import com.sosauce.cinnamon.core.utils.selectedAsState
 import com.sosauce.cinnamon.core.utils.selfAlignHorizontally
 import com.sosauce.cinnamon.features.phone.domain.CallPresentation
 import com.sosauce.cinnamon.features.phone.domain.CuteCallLog
 import com.sosauce.cinnamon.setup.SetupDefaultDialerScreen
 import com.sosauce.nekobites.components.LoadingBox
 import com.sosauce.nekobites.components.NoXFound
-import com.sosauce.sweetselect.rememberSweetSelectState
 
 @Composable
 fun SharedTransitionScope.CallLogsScreen(
@@ -70,7 +71,7 @@ fun SharedTransitionScope.CallLogsScreen(
     onNavigate: (Screen) -> Unit,
     onHandleCallLogsActions: (CallLogsAction) -> Unit
 ) {
-    val sweetSelectState = rememberSweetSelectState<CuteCallLog>()
+    val sweetSelectState = rememberSelectState<CuteCallLog>()
     var sortLogsAscending by rememberSortLogsAscending()
     val swipeRight by rememberCallLogSwipeRight()
     val swipeLeft by rememberCallLogSwipeLeft()
@@ -280,7 +281,7 @@ fun SharedTransitionScope.CallLogsScreen(
 
                                 is CallLogsListItem.Log -> {
                                     val callLog = item.log
-                                    val isSelected by sweetSelectState.isSelectedAsState(callLog)
+                                    val isSelected by sweetSelectState.selectedAsState(callLog)
 
                                     CallLogItem(
                                         modifier = Modifier.animateItem(),

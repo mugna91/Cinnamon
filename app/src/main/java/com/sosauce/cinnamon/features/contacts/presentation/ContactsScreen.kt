@@ -49,6 +49,8 @@ import com.sosauce.cinnamon.core.ui.components.pagingLoadStates
 import com.sosauce.cinnamon.core.ui.components.searchbars.MainSearchbar
 import com.sosauce.cinnamon.core.utils.LazyListKeys
 import com.sosauce.cinnamon.core.utils.PermissionUtils
+import com.sosauce.cinnamon.core.utils.rememberSelectState
+import com.sosauce.cinnamon.core.utils.selectedAsState
 import com.sosauce.cinnamon.core.utils.selfAlignHorizontally
 import com.sosauce.cinnamon.features.contacts.domain.CuteContact
 import com.sosauce.cinnamon.features.contacts.presentation.components.ContactSwipeBox
@@ -59,7 +61,6 @@ import com.sosauce.nekobites.components.LoadingBox
 import com.sosauce.nekobites.components.NoXFound
 import com.sosauce.nekobites.components.SelectOverlayAction
 import com.sosauce.nekobites.components.SelectOverlayItem
-import com.sosauce.sweetselect.rememberSweetSelectState
 import kotlin.uuid.ExperimentalUuidApi
 
 @Composable
@@ -74,7 +75,7 @@ fun SharedTransitionScope.ContactsScreen(
     var sortContactsAscending by rememberSortContactsAscending()
     val swipeRight by rememberContactSwipeRight()
     val swipeLeft by rememberContactSwipeLeft()
-    val sweetSelectState = rememberSweetSelectState<CuteContact>()
+    val sweetSelectState = rememberSelectState<CuteContact>()
     val isDefaultSmsApp by PermissionUtils.observeHasDefaultApp(PermissionUtils.SMS)
     val isDefaultDialer by PermissionUtils.observeHasDefaultApp(PermissionUtils.DIALER)
     // being either one is enough to access contacts
@@ -231,7 +232,7 @@ fun SharedTransitionScope.ContactsScreen(
                         },
                         favoriteContactItem = { contact ->
 
-                            val isSelected by sweetSelectState.isSelectedAsState(contact)
+                            val isSelected by sweetSelectState.selectedAsState(contact)
 
                             SelectOverlayItem(
                                 modifier = Modifier.animateItem(),
@@ -256,7 +257,7 @@ fun SharedTransitionScope.ContactsScreen(
                         }
                     ) { contact ->
 
-                        val isSelected by sweetSelectState.isSelectedAsState(contact)
+                        val isSelected by sweetSelectState.selectedAsState(contact)
 
                         SelectOverlayItem(
                             modifier = Modifier.animateItem(),
