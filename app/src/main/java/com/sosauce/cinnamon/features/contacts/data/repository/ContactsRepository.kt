@@ -4,6 +4,7 @@ package com.sosauce.cinnamon.features.contacts.data.repository
 
 import android.content.ContentProviderOperation
 import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
@@ -990,7 +991,8 @@ class ContactsRepository(
                                     number = number,
                                     type = cursor.getInt(data2Col),
                                     isDefault = isDefault,
-                                    isBlocked = BlockedNumberContract.isBlocked(context, number)
+                                    isBlocked = BlockedNumberContract.isBlocked(context, number),
+                                    label = cursor.getString(data3Col)
                                 )
                             )
                         }
@@ -1001,7 +1003,8 @@ class ContactsRepository(
                                 ContactEmail(
                                     email = email,
                                     type = cursor.getInt(data2Col),
-                                    isDefault = isDefault
+                                    isDefault = isDefault,
+                                    label = cursor.getString(data3Col)
                                 )
                             )
                         }
@@ -1093,6 +1096,28 @@ class ContactsRepository(
             }
         }
         return map
+    }
+
+    /**
+     * The non empty [columns] of the [mimeType] row of [rawContactId], to keep them when the row
+     * is rewritten by the editor
+     */
+    private fun keptColumns(rawContactId: Long, mimeType: String, columns: Array<String>): ContentValues {
+        val values = ContentValues()
+        context.contentResolver.query(
+            ContactsContract.Data.CONTENT_URI,
+            columns,
+            "${ContactsContract.Data.RAW_CONTACT_ID} = ? AND ${ContactsContract.Data.MIMETYPE} = ?",
+            arrayOf(rawContactId.toString(), mimeType),
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                columns.forEachIndexed { index, column ->
+                    cursor.getString(index)?.takeIf { it.isNotEmpty() }?.let { values.put(column, it) }
+                }
+            }
+        }
+        return values
     }
 
     suspend fun createOrEditContact(
@@ -1202,6 +1227,7 @@ class ContactsRepository(
                             )
                             .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, phone.number)
                             .withValue(ContactsContract.CommonDataKinds.Phone.TYPE, phone.type)
+                            .withValue(ContactsContract.CommonDataKinds.Phone.LABEL, phone.label)
                             .withValue(
                                 ContactsContract.CommonDataKinds.Phone.IS_PRIMARY,
                                 if (phone.isDefault) 1 else 0
@@ -1223,6 +1249,7 @@ class ContactsRepository(
                             )
                             .withValue(ContactsContract.CommonDataKinds.Email.ADDRESS, email.email)
                             .withValue(ContactsContract.CommonDataKinds.Email.TYPE, email.type)
+                            .withValue(ContactsContract.CommonDataKinds.Email.LABEL, email.label)
                             .withValue(
                                 ContactsContract.CommonDataKinds.Email.IS_PRIMARY,
                                 if (email.isDefault) 1 else 0
@@ -1315,6 +1342,17 @@ class ContactsRepository(
 
                 val rawContactSelection =
                     "${ContactsContract.Data.RAW_CONTACT_ID} = ? AND ${ContactsContract.Data.MIMETYPE} = ?"
+                // The name and organization rows are rewritten: carry over what the editor doesn't show
+                val keptName = keptColumns(
+                    rawId,
+                    ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE,
+                    KEPT_NAME_COLUMNS
+                )
+                val keptOrganization = keptColumns(
+                    rawId,
+                    ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE,
+                    KEPT_ORGANIZATION_COLUMNS
+                )
 
                 operations.add(
                     ContentProviderOperation.newDelete(ContactsContract.Data.CONTENT_URI)
@@ -1330,6 +1368,7 @@ class ContactsRepository(
                 if (!rawContact.firstName.isNullOrBlank() || !rawContact.lastName.isNullOrBlank() || !rawContact.middleName.isNullOrBlank()) {
                     operations.add(
                         ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                            .withValues(keptName)
                             .withValue(ContactsContract.Data.RAW_CONTACT_ID, rawId)
                             .withValue(
                                 ContactsContract.Data.MIMETYPE,
@@ -1362,9 +1401,10 @@ class ContactsRepository(
                         )
                         .build()
                 )
-                if (!rawContact.company.isNullOrEmpty()) {
+                if (!rawContact.company.isNullOrEmpty() || keptOrganization.size() > 0) {
                     operations.add(
                         ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                            .withValues(keptOrganization)
                             .withValue(ContactsContract.Data.RAW_CONTACT_ID, rawId)
                             .withValue(
                                 ContactsContract.Data.MIMETYPE,
@@ -1426,6 +1466,7 @@ class ContactsRepository(
                             )
                             .withValue(ContactsContract.CommonDataKinds.Phone.NUMBER, phone.number)
                             .withValue(ContactsContract.CommonDataKinds.Phone.TYPE, phone.type)
+                            .withValue(ContactsContract.CommonDataKinds.Phone.LABEL, phone.label)
                             .withValue(
                                 ContactsContract.CommonDataKinds.Phone.IS_PRIMARY,
                                 if (phone.isDefault) 1 else 0
@@ -1455,6 +1496,7 @@ class ContactsRepository(
                             )
                             .withValue(ContactsContract.CommonDataKinds.Email.ADDRESS, email.email)
                             .withValue(ContactsContract.CommonDataKinds.Email.TYPE, email.type)
+                            .withValue(ContactsContract.CommonDataKinds.Email.LABEL, email.label)
                             .withValue(
                                 ContactsContract.CommonDataKinds.Email.IS_PRIMARY,
                                 if (email.isDefault) 1 else 0
@@ -1673,6 +1715,23 @@ class ContactsRepository(
             ContactsContract.Contacts.PHOTO_THUMBNAIL_URI,
             ContactsContract.Contacts.PHOTO_URI,
             ContactsContract.Contacts.STARRED
+        )
+
+        // Name and organization columns the editor doesn't show, see keptColumns
+        private val KEPT_NAME_COLUMNS = arrayOf(
+            ContactsContract.CommonDataKinds.StructuredName.PREFIX,
+            ContactsContract.CommonDataKinds.StructuredName.SUFFIX,
+            ContactsContract.CommonDataKinds.StructuredName.PHONETIC_GIVEN_NAME,
+            ContactsContract.CommonDataKinds.StructuredName.PHONETIC_MIDDLE_NAME,
+            ContactsContract.CommonDataKinds.StructuredName.PHONETIC_FAMILY_NAME
+        )
+        private val KEPT_ORGANIZATION_COLUMNS = arrayOf(
+            ContactsContract.CommonDataKinds.Organization.TITLE,
+            ContactsContract.CommonDataKinds.Organization.DEPARTMENT,
+            ContactsContract.CommonDataKinds.Organization.JOB_DESCRIPTION,
+            ContactsContract.CommonDataKinds.Organization.SYMBOL,
+            ContactsContract.CommonDataKinds.Organization.PHONETIC_NAME,
+            ContactsContract.CommonDataKinds.Organization.OFFICE_LOCATION
         )
     }
 }
