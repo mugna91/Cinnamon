@@ -32,9 +32,12 @@ import com.sosauce.cinnamon.core.utils.CuteIntents
 import com.sosauce.cinnamon.core.utils.RESULT_KEY
 import com.sosauce.cinnamon.core.utils.THREAD_ID
 import com.sosauce.cinnamon.core.utils.getAddressFromThreadId
+import com.sosauce.cinnamon.core.utils.getThreadAddresses
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MessageNotificationManager(
     private val context: Context,
@@ -81,8 +84,13 @@ class MessageNotificationManager(
             )
         }
         scope.launch {
+            // Every recipient, a group reply used to go to a single one (or nobody for MMS only threads)
+            val addresses = withContext(Dispatchers.IO) {
+                threadId.getThreadAddresses(context)
+                    .ifEmpty { listOf(threadId.getAddressFromThreadId(context)) }
+            }
             cuteTelephonyManager.sendMessage(
-                addresses = listOf(threadId.getAddressFromThreadId(context)),
+                addresses = addresses,
                 message = message,
                 attachments = emptyList()
             )

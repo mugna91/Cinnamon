@@ -159,6 +159,32 @@ fun String.getThreadIdOrCreate(context: Context) =
 fun List<String>.getThreadIdOrCreate(context: Context) =
     Telephony.Threads.getOrCreateThreadId(context, this.toSet())
 
+/**
+ * Every recipient of the thread it's called on, so a group chat gets all of them
+ */
+fun Long.getThreadAddresses(context: Context): List<String> {
+    val recipientIds = context.contentResolver.query(
+        Telephony.Threads.CONTENT_URI.buildUpon().appendQueryParameter("simple", "true").build(),
+        arrayOf(Telephony.Threads.RECIPIENT_IDS),
+        "${Telephony.Threads._ID} = ?",
+        arrayOf(this.toString()),
+        null
+    )?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0).orEmpty().split(" ").filter { it.isNotBlank() } else null
+    }.orEmpty()
+
+    return recipientIds.mapNotNull { id ->
+        context.contentResolver.query(
+            Uri.withAppendedPath(Telephony.MmsSms.CONTENT_URI, "canonical-addresses"),
+            arrayOf(Telephony.CanonicalAddressesColumns.ADDRESS),
+            "${Telephony.CanonicalAddressesColumns._ID} = ?",
+            arrayOf(id),
+            null
+        )?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            ?.takeIf { it.isNotBlank() }
+    }
+}
+
 fun Long.getAddressFromThreadId(context: Context): String {
     context.contentResolver.query(
         Sms.CONTENT_URI,
