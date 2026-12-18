@@ -288,6 +288,9 @@ class CallLogsRepository(
                 }
             }
 
+            // Contacts of the whole page in one query, readCallLog looks up only the rest
+            lookupCache.putAll(numberLookup.fetchContactInfos(groups.map { numberAt(it.first) }.toSet()))
+
             val entities = groups.map { rows ->
                 cursor.moveToPosition(rows.first)
                 readCallLog(cursor, columns, sims, accountSubIds, lookupCache) to rows

@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.ContactsContract
 import android.telecom.Call
+import android.telephony.PhoneNumberUtils
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
 import coil3.imageLoader
@@ -12,6 +13,7 @@ import coil3.request.ImageRequest
 import coil3.request.transformations
 import coil3.toBitmap
 import coil3.transform.CircleCropTransformation
+import com.sosauce.cinnamon.core.telephony.blocking.currentCountryIso
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -132,6 +134,46 @@ class NumberLookup(
         }
         return@withContext null to null
     }
+
+    /**
+     * [fetchContactInfo] (thumbnail) for many numbers with one query, matching the contacts'
+     * normalized numbers. Only found numbers are in the map: look the others up one by one,
+     * they may be saved without a normalized number.
+     */
+    suspend fun fetchContactInfos(numbers: Collection<String>): Map<String, Pair<String?, String?>> =
+        withContext(Dispatchers.IO) {
+            val countryIso = context.currentCountryIso()
+            val byE164 = numbers
+                .filter { it.isNotEmpty() }
+                .groupBy { PhoneNumberUtils.formatNumberToE164(it, countryIso) }
+                .filterKeys { it != null }
+            if (byE164.isEmpty()) return@withContext emptyMap()
+
+            val found = mutableMapOf<String, Pair<String?, String?>>()
+            runCatching {
+                // stays under SQLite's 999 bound parameters limit
+                byE164.keys.filterNotNull().chunked(500).forEach { chunk ->
+                    context.contentResolver.query(
+                        ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                        arrayOf(
+                            ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER,
+                            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                            ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI
+                        ),
+                        "${ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER} IN (${chunk.joinToString(",") { "?" }})",
+                        chunk.toTypedArray(),
+                        null
+                    )?.use { cursor ->
+                        while (cursor.moveToNext()) {
+                            byE164[cursor.getString(0)]?.forEach { number ->
+                                found.getOrPut(number) { cursor.getString(1) to cursor.getString(2) }
+                            }
+                        }
+                    }
+                }
+            }
+            found
+        }
 
     /**
      * Name of the contact on a call: the one Telecom resolved (API 30+), else our own lookup for [number].
