@@ -496,6 +496,14 @@
     <string name="blocked_numbers_emails">Blocked numbers &amp; emails</string>
     <string name="no_blocked_contacts">No blocked contacts</string>
     <string name="no_blocked_numbers_emails">No blocked numbers or emails</string>
+    <string name="blocked_prefixes">Blocked prefixes &amp; countries</string>
+    <string name="no_blocked_prefixes">No blocked prefixes or countries</string>
+    <string name="block_prefix">Block a prefix</string>
+    <string name="block_country">Block a country</string>
+    <string name="block_prefix_hint">Every number starting with it is blocked, e.g. +44, 0044 or 05566</string>
+    <string name="prefix">Prefix</string>
+    <string name="block_sms">SMS</string>
+    <string name="search_country">Search for a country</string>
     <string name="new_label">New label</string>
     <string name="create_label">Create label</string>
     <string name="rename_label">Rename label</string>

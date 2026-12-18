@@ -12,9 +12,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.util.fastForEach
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sosauce.cinnamon.R
+import com.sosauce.cinnamon.core.telephony.blocking.BlockRule
+import com.sosauce.cinnamon.core.telephony.blocking.COUNTRY_CALLING_CODES
 import com.sosauce.cinnamon.core.ui.components.DefaultContactIcon
 import com.sosauce.cinnamon.core.ui.components.dialogs.BlockUnblockDialog
 import com.sosauce.cinnamon.core.utils.beautifyNumber
+import com.sosauce.cinnamon.settings.components.BlockRuleDialog
+import com.sosauce.cinnamon.settings.components.CountryPickerDialog
+import com.sosauce.cinnamon.settings.components.countryName
+import com.sosauce.cinnamon.settings.components.flagEmoji
 import com.sosauce.nekobites.components.settings.SettingsClickable
 import com.sosauce.nekobites.components.settings.SettingsDefaults
 import com.sosauce.nekobites.components.settings.SettingsEmptyState
@@ -28,7 +34,42 @@ fun SettingsBlocked() {
 
     val viewModel = koinViewModel<BlockedViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val blockRules by viewModel.blockRules.collectAsStateWithLifecycle()
     var pendingUnblock by remember { mutableStateOf<PendingUnblock?>(null) }
+    // Prefix being added ("" for a new one, "+44" from the country picker) or rule being edited
+    var newRulePrefix by remember { mutableStateOf<String?>(null) }
+    var editingRule by remember { mutableStateOf<BlockRule?>(null) }
+    var showCountryPicker by remember { mutableStateOf(false) }
+
+    if (newRulePrefix != null || editingRule != null) {
+        BlockRuleDialog(
+            initialPrefix = newRulePrefix.orEmpty(),
+            editing = editingRule,
+            onDismissRequest = {
+                newRulePrefix = null
+                editingRule = null
+            },
+            onSave = {
+                viewModel.saveBlockRule(it)
+                newRulePrefix = null
+                editingRule = null
+            },
+            onRemove = {
+                viewModel.removeBlockRule(it)
+                editingRule = null
+            }
+        )
+    }
+
+    if (showCountryPicker) {
+        CountryPickerDialog(
+            onDismissRequest = { showCountryPicker = false },
+            onPickCountry = { iso ->
+                showCountryPicker = false
+                newRulePrefix = "+${COUNTRY_CALLING_CODES[iso]}"
+            }
+        )
+    }
 
     pendingUnblock?.let { pending ->
         BlockUnblockDialog(
@@ -97,6 +138,37 @@ fun SettingsBlocked() {
                 onClick = { pendingUnblock = PendingUnblock(displayValue, listOf(value)) }
             )
         }
+    }
+
+    SettingsGroup(title = stringResource(R.string.blocked_prefixes)) {
+        if (blockRules.isEmpty()) {
+            SettingsEmptyState(
+                icon = R.drawable.public_globe,
+                text = stringResource(R.string.no_blocked_prefixes)
+            )
+        }
+        blockRules.fastForEach { rule ->
+            val country = rule.country
+            SettingsClickable(
+                title = country?.let { "${it.flagEmoji()} ${it.countryName()} (${rule.prefix})" } ?: "${rule.prefix}*",
+                description = listOfNotNull(
+                    stringResource(R.string.calls).takeIf { rule.calls },
+                    stringResource(R.string.block_sms).takeIf { rule.sms }
+                ).joinToString(" · "),
+                icon = if (country != null) R.drawable.public_globe else R.drawable.dialpad,
+                onClick = { editingRule = rule }
+            )
+        }
+        SettingsClickable(
+            title = stringResource(R.string.block_prefix),
+            icon = R.drawable.add,
+            onClick = { newRulePrefix = "" }
+        )
+        SettingsClickable(
+            title = stringResource(R.string.block_country),
+            icon = R.drawable.public_globe,
+            onClick = { showCountryPicker = true }
+        )
     }
 }
 
