@@ -115,7 +115,7 @@
 
         <activity
             android:name=".features.contacts.presentation.ContactPickerActivity"
-            android:exported="true" />
+            android:exported="false" />
 
 
         <provider
@@ -164,17 +164,11 @@
 
         <activity
             android:name=".features.incall.presentation.CallActivity"
-            android:exported="true"
+            android:exported="false"
             android:launchMode="singleTask"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
-            android:theme="@style/Theme.CuteConnect">
-            <intent-filter>
-                <action android:name="android.intent.action.CALL" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="tel" />
-            </intent-filter>
-        </activity>
+            android:theme="@style/Theme.CuteConnect" />
 
         <service
             android:name=".features.incall.CallService"
