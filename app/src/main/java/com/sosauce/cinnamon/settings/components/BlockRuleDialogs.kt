@@ -104,6 +104,53 @@ fun BlockRuleDialog(
 }
 
 @Composable
+fun BlockNumberDialog(
+    onDismissRequest: () -> Unit,
+    onBlock: (String) -> Unit
+) {
+    var number by rememberSaveable { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        icon = {
+            Icon(
+                painter = painterResource(R.drawable.block),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error
+            )
+        },
+        title = { Text(stringResource(R.string.block_a_number)) },
+        text = {
+            OutlinedTextField(
+                value = number,
+                onValueChange = { number = it },
+                placeholder = { Text(stringResource(R.string.enter_number)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onBlock(number.trim()) },
+                enabled = number.any(Char::isDigit),
+                shapes = ButtonDefaults.shapes()
+            ) {
+                Text(stringResource(R.string.block))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismissRequest,
+                shapes = ButtonDefaults.shapes()
+            ) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
+}
+
+@Composable
 private fun CheckRow(
     text: String,
     checked: Boolean,

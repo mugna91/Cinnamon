@@ -496,6 +496,13 @@
     <string name="blocked_numbers_emails">Blocked numbers &amp; emails</string>
     <string name="no_blocked_contacts">No blocked contacts</string>
     <string name="no_blocked_numbers_emails">No blocked numbers or emails</string>
+    <string name="blocked_numbers">Blocked numbers</string>
+    <string name="no_blocked_numbers">No blocked numbers</string>
+    <string name="block_a_contact">Block a contact</string>
+    <string name="block_a_number">Block a number</string>
+    <string name="blocked_contacts_note">Blocks calls and SMS from every number of the contact.</string>
+    <string name="blocked_numbers_note">Blocks calls and SMS from the exact number only: a * here has no effect. To block every number starting the same way, use Block a prefix.</string>
+    <string name="blocked_prefixes_note">Blocks every number starting with the prefix, e.g. +44, 0044 or 05566, for calls, SMS or both. Works while Cinnamon is the default phone and SMS app.</string>
     <string name="blocked_prefixes">Blocked prefixes &amp; countries</string>
     <string name="no_blocked_prefixes">No blocked prefixes or countries</string>
     <string name="block_prefix">Block a prefix</string>

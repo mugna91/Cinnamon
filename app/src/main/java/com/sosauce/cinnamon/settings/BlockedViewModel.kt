@@ -1,5 +1,6 @@
 package com.sosauce.cinnamon.settings
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sosauce.cinnamon.core.datastore.UserPreferences
@@ -24,6 +25,14 @@ class BlockedViewModel(
 
     fun unblock(values: List<String>) {
         viewModelScope.launch { contactsRepository.unblock(values) }
+    }
+
+    fun blockContact(contactUri: Uri) {
+        viewModelScope.launch { contactsRepository.blockContact(contactUri) }
+    }
+
+    fun blockNumber(number: String) {
+        viewModelScope.launch { contactsRepository.blockContact(listOf(number)) }
     }
 
     fun saveBlockRule(rule: BlockRule) {

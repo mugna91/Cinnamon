@@ -1646,6 +1646,22 @@ class ContactsRepository(
         emails: List<String> = emptyList()
     ): Boolean = context.blockNumbers(phones + emails)
 
+    /**
+     * Blocks every number of the contact behind [contactUri], e.g. one picked with ACTION_PICK
+     */
+    suspend fun blockContact(contactUri: Uri): Boolean = withContext(Dispatchers.IO) {
+        val contactId = context.contentResolver.query(
+            contactUri,
+            arrayOf(ContactsContract.Contacts._ID),
+            null,
+            null,
+            null
+        )?.use { if (it.moveToFirst()) it.getLong(0) else null } ?: return@withContext false
+
+        val numbers = fetchAllPhoneNumbers(listOf(contactId))[contactId].orEmpty().map { it.number }
+        numbers.isNotEmpty() && blockContact(numbers)
+    }
+
     companion object {
         private val CONTACT_PROJECTION = arrayOf(
             ContactsContract.Contacts._ID,
