@@ -214,7 +214,6 @@ class MessageNotificationManager(
         } ?: notificationManager.notify(
             threadId.toInt(),
             messageNotificationBuilder(threadId, notificationStyle, otp)
-                .addAction(markAsReadAction(threadId))
                 .setContentIntent(pendingIntent)
                 .setAutoCancel(true)
                 .build()
@@ -238,6 +237,8 @@ class MessageNotificationManager(
             .setShortcutId(conversationId(threadId))
             .setStyle(style)
             .addAction(replyAction(threadId))
+            // also on updated notifications, which used to lose it from the second message on
+            .addAction(markAsReadAction(threadId))
             .apply { otp?.let { addAction(copyOtpAction(threadId, it)) } }
     }
 
