@@ -25,6 +25,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 @Composable
 fun ScheduleMessageDialog(
@@ -33,7 +34,8 @@ fun ScheduleMessageDialog(
 ) {
     val localTime = remember { LocalTime.now() }
     val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = System.currentTimeMillis(),
+        // the date picker works with UTC midnights
+        initialSelectedDateMillis = LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
         selectableDates = FutureOrPresentSelectableDates
     )
     val timePickerState = rememberTimePickerState(
@@ -63,21 +65,24 @@ fun ScheduleMessageDialog(
             TimePickerDialog(
                 onDismissRequest = { step = ScheduleStep.DATE },
                 confirmButton = {
+                    // The picked day (UTC midnight from the date picker) at the picked local time
+                    val scheduledTime = datePickerState.selectedDateMillis?.let { dateMillis ->
+                        Instant.ofEpochMilli(dateMillis)
+                            .atZone(ZoneOffset.UTC)
+                            .toLocalDate()
+                            .atTime(timePickerState.hour, timePickerState.minute)
+                            .atZone(ZoneId.systemDefault())
+                            .toInstant()
+                            .toEpochMilli()
+                    }
                     TextButton(
                         onClick = {
-                            val timeMillis =
-                                (timePickerState.hour * 60 * 60 * 1000) + (timePickerState.minute * 60 * 1000)
-                            val dateMillis = datePickerState.selectedDateMillis ?: return@TextButton
-                            val offsetMillis = ZoneId.systemDefault()
-                                .rules
-                                .getOffset(Instant.ofEpochMilli(dateMillis))
-                                .totalSeconds * 1000L
-                            val scheduledTime = dateMillis - offsetMillis + timeMillis
-                            onSetScheduledTime(scheduledTime)
+                            onSetScheduledTime(scheduledTime ?: return@TextButton)
                             onDismissRequest()
                         },
                         shapes = ButtonDefaults.shapes(),
-                        enabled = timePickerState.hour >= localTime.hour
+                        // Only the time has to be in the future: an earlier hour is fine on a later day
+                        enabled = scheduledTime != null && scheduledTime > System.currentTimeMillis()
                     ) { Text(stringResource(R.string.set)) }
                 },
                 title = { Text(stringResource(R.string.select_time)) }
@@ -92,11 +97,13 @@ private enum class ScheduleStep {
 }
 
 object FutureOrPresentSelectableDates : SelectableDates {
-    private val today = LocalDate.now()
+    // Not stored, the app may stay open past midnight
+    private val today get() = LocalDate.now()
 
     override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+        // The date picker's days are UTC midnights, read in the local zone they could be the day before
         val date = Instant.ofEpochMilli(utcTimeMillis)
-            .atZone(ZoneId.systemDefault())
+            .atZone(ZoneOffset.UTC)
             .toLocalDate()
         return !date.isBefore(today)
     }
