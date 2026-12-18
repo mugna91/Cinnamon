@@ -25,12 +25,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,18 +75,9 @@ fun SharedTransitionScope.CallLogsScreen(
     val swipeRight by rememberCallLogSwipeRight()
     val swipeLeft by rememberCallLogSwipeLeft()
     val isDefaultDialer by PermissionUtils.observeHasDefaultApp(PermissionUtils.DIALER)
-    val pullToRefreshState = rememberPullToRefreshState()
-    var isRefreshing by remember { mutableStateOf(false) }
-    val refreshState by remember(callLogs) { derivedStateOf { callLogs.loadState.refresh } }
 
     LaunchedEffect(isDefaultDialer) {
         onHandleCallLogsActions(CallLogsAction.DefaultDialerChanged(isDefaultDialer))
-    }
-
-    LaunchedEffect(refreshState) {
-        if (isRefreshing && refreshState !is LoadState.Loading) {
-            isRefreshing = false
-        }
     }
 
     state.groupedCalls?.let { calls ->
@@ -211,22 +198,7 @@ fun SharedTransitionScope.CallLogsScreen(
         LoadingBox(
             isLoading = state.isLoading
         ) {
-            PullToRefreshBox(
-                modifier = Modifier.fillMaxSize(),
-                isRefreshing = isRefreshing,
-                state = pullToRefreshState,
-                indicator = {
-                    PullToRefreshDefaults.LoadingIndicator(
-                        state = pullToRefreshState,
-                        isRefreshing = isRefreshing,
-                        modifier = Modifier.align(Alignment.TopCenter)
-                    )
-                },
-                onRefresh = {
-                    isRefreshing = true
-                    callLogs.refresh()
-                }
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 LazyColumn(
                     contentPadding = paddingValues
                 ) {

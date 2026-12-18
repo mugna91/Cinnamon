@@ -34,17 +34,12 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -92,18 +87,9 @@ fun SharedTransitionScope.ConversationsScreen(
     val isDefaultSmsApp by PermissionUtils.observeHasDefaultApp(PermissionUtils.SMS)
     val swipeRight by rememberConversationSwipeRight()
     val swipeLeft by rememberConversationSwipeLeft()
-    var isRefreshing by remember { mutableStateOf(false) }
-    val refreshState by remember(conversations) { derivedStateOf { conversations.loadState.refresh } }
-    val pullToRefreshState = rememberPullToRefreshState()
 
     LaunchedEffect(isDefaultSmsApp) {
         onDefaultSmsAppChanged(isDefaultSmsApp)
-    }
-
-    LaunchedEffect(refreshState) {
-        if (isRefreshing && refreshState !is LoadState.Loading) {
-            isRefreshing = false
-        }
     }
 
     Scaffold(
@@ -180,26 +166,11 @@ fun SharedTransitionScope.ConversationsScreen(
         LoadingBox(
             isLoading = state.isLoading
         ) {
-            PullToRefreshBox(
-                modifier = Modifier.fillMaxSize(),
-                isRefreshing = isRefreshing,
-                state = pullToRefreshState,
-                indicator = {
-                    PullToRefreshDefaults.LoadingIndicator(
-                        state = pullToRefreshState,
-                        isRefreshing = isRefreshing,
-                        modifier = Modifier.align(Alignment.TopCenter)
-                    )
-                },
-                onRefresh = {
-                    isRefreshing = true
-                    conversations.refresh()
-                }
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 // coming back to this screen, the cached pages reach LazyPagingItems a frame later:
                 // laying out the list without them would reset the restored scroll position
                 if (conversations.itemCount == 0 && conversations.loadState.refresh is LoadState.Loading) {
-                    return@PullToRefreshBox
+                    return@Box
                 }
 
                 LazyColumn(

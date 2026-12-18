@@ -25,15 +25,9 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,18 +79,9 @@ fun SharedTransitionScope.ContactsScreen(
     val isDefaultDialer by PermissionUtils.observeHasDefaultApp(PermissionUtils.DIALER)
     // being either one is enough to access contacts
     val isDefaultApp = isDefaultSmsApp || isDefaultDialer
-    val pullToRefreshState = rememberPullToRefreshState()
-    var isRefreshing by remember { mutableStateOf(false) }
-    val refreshState by remember(contacts) { derivedStateOf { contacts.loadState.refresh } }
 
     LaunchedEffect(isDefaultApp) {
         onHandleContactsAction(ContactsAction.DefaultAppChanged(isDefaultApp))
-    }
-
-    LaunchedEffect(refreshState) {
-        if (isRefreshing && refreshState !is LoadState.Loading) {
-            isRefreshing = false
-        }
     }
 
     Scaffold(
@@ -221,22 +206,7 @@ fun SharedTransitionScope.ContactsScreen(
         LoadingBox(
             isLoading = state.isLoading
         ) {
-            PullToRefreshBox(
-                modifier = Modifier.fillMaxSize(),
-                isRefreshing = isRefreshing,
-                state = pullToRefreshState,
-                indicator = {
-                    PullToRefreshDefaults.LoadingIndicator(
-                        state = pullToRefreshState,
-                        isRefreshing = isRefreshing,
-                        modifier = Modifier.align(Alignment.TopCenter)
-                    )
-                },
-                onRefresh = {
-                    isRefreshing = true
-                    contacts.refresh()
-                }
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 LazyColumn(
                     contentPadding = paddingValues
                 ) {
