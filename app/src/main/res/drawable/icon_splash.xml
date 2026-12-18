@@ -1,15 +1,18 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="960"
-    android:viewportHeight="960">
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Same glyph and placement as the launcher icon -->
     <group
-        android:scaleX="0.6"
-        android:scaleY="0.6"
-        android:translateX="192"
-        android:translateY="192">
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.82"
+        android:scaleY="0.82"
+        android:translateY="4.51">
         <path
-            android:pathData="M864,777q0,24 -22,33.5t-39,-7.5l-82.83,-82.91L360.03,720.09q-29.71,0 -50.87,-21.17Q288,677.74 288,648v-48h384q29.7,0 50.85,-21.15Q744,557.7 744,528v-240h48q29.7,0 50.85,21.16Q864,330.33 864,360.04L864,777ZM168,498l42,-42h390v-288L168,168v330ZM132.18,621Q118,621 107,611.5T96,585v-417q0,-29.7 21.15,-50.85Q138.3,96 168,96h432q29.7,0 50.85,21.15Q672,138.3 672,168v288q0,29.7 -21.15,50.85Q629.7,528 600,528L240,528l-83,83q-5.32,5 -11.52,7.5 -6.21,2.5 -13.3,2.5ZM168,456v-288,288Z"
-            android:fillColor="@color/iconDark" />
+            android:fillColor="#EEF3FF"
+            android:fillType="evenOdd"
+            android:pathData="M43.0,29.0H65.0A13.0,13.0 0 0 1 78.0,42.0V55.0A13.0,13.0 0 0 1 65.0,68.0H47C41.5,68.0 37.6,73 35.4,77.8Q34.5,79.7 33.8,77.7C32.8,74.5 30.0,71 30.0,62V42.0A13.0,13.0 0 0 1 43.0,29.0ZM64.57,52.96c-1.62,0.00 -3.19,-0.26 -4.66,-0.74c-0.46,-0.16 -0.98,-0.04 -1.33,0.32l-2.07,2.60c-3.74,-1.78 -7.23,-5.15 -9.09,-9.02l2.57,-2.19c0.36,-0.37 0.46,-0.88 0.32,-1.35c-0.49,-1.47 -0.74,-3.04 -0.74,-4.66c0.00,-0.71 -0.59,-1.31 -1.31,-1.31H43.69C42.98,36.62 42.12,36.94 42.12,37.93C42.12,50.19 52.32,60.38 64.57,60.38c0.94,0.00 1.31,-0.83 1.31,-1.56v-4.55c0.00,-0.71 -0.59,-1.31 -1.31,-1.31Z" />
     </group>
 </vector>

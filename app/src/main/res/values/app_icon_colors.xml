@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launcher icon colors, also used by the in-app icon and the splash screen -->
+    <color name="app_icon_blue">#3B6FD9</color>
+    <color name="app_icon_glyph">#EEF3FF</color>
+</resources>

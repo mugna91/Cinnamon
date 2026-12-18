@@ -3,9 +3,10 @@
 
     <style name="Theme.CuteConnect" parent="android:Theme.Material.Light.NoActionBar" />
 
-    <style name="Theme.CuteSplash" parent="Theme.SplashScreen">
+    <style name="Theme.CuteSplash" parent="Theme.SplashScreen.IconBackground">
         <item name="windowSplashScreenBackground">@color/backgroundDark</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/icon_splash</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/app_icon_blue</item>
         <item name="postSplashScreenTheme">@style/Theme.CuteConnect</item>
 
     </style>

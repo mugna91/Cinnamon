@@ -55,9 +55,9 @@ import com.sosauce.cinnamon.core.ui.components.buttons.CuteNavigationButton
 import com.sosauce.cinnamon.core.ui.navBackTransition
 import com.sosauce.cinnamon.core.ui.navForwardTransition
 import com.sosauce.cinnamon.core.utils.GITHUB_RELEASES
+import com.sosauce.cinnamon.settings.components.AppAboutCard
 import com.sosauce.cinnamon.settings.components.SettingsNavigation
 import com.sosauce.nekobites.animations.rememberAnimatedShape
-import com.sosauce.nekobites.components.settings.AboutCard
 import com.sosauce.nekobites.components.settings.SettingsCard
 import com.sosauce.nekobites.components.settings.SettingsEntry
 import com.sosauce.nekobites.components.settings.SettingsPage
@@ -207,8 +207,7 @@ private fun SettingsHome(
             .padding(bottom = contentPadding.calculateBottomPadding() + 16.dp)
             .padding(horizontal = 16.dp)
     ) {
-        AboutCard(
-            icon = R.drawable.message_rounded,
+        AppAboutCard(
             appName = "Cinnamon",
             updateLink = GITHUB_RELEASES
         )
