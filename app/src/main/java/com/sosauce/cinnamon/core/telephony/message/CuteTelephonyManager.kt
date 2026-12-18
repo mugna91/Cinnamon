@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.provider.Telephony
@@ -30,6 +32,8 @@ import com.sosauce.cinnamon.core.utils.getFileName
 import com.sosauce.cinnamon.core.utils.getThreadIdOrCreate
 import com.sosauce.cinnamon.features.messaging.domain.CuteMessage
 import com.sosauce.cinnamon.features.messaging.domain.MessageType
+import java.io.ByteArrayInputStream
+import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
@@ -37,7 +41,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.math.roundToInt
 
 class CuteTelephonyManager(
     private val context: Context,
@@ -286,7 +289,7 @@ class CuteTelephonyManager(
                 val mimeType = context.contentResolver.getType(attachment)
                 val name = attachment.getFileName(context) ?: context.getString(R.string.unknown)
                 val compressionThreshold = getMaxAttachmentSize(maxMessageSize, bodyText)
-                val imageBytes = when {
+                val image = when {
                     mimeType == "image/gif" -> null
                     mimeType?.startsWith("image/") == true -> {
                         compressImage(
@@ -297,9 +300,9 @@ class CuteTelephonyManager(
 
                     else -> null
                 }
-                val bytes = imageBytes ?: it.readBytes()
+                val bytes = image?.bytes ?: it.readBytes()
 
-                message.addMedia(bytes, mimeType, name)
+                message.addMedia(bytes, image?.mimeType ?: mimeType, name)
             }
         }
 
@@ -309,11 +312,19 @@ class CuteTelephonyManager(
         transaction.sendNewMessage(message)
     }
 
+    class CompressedImage(val bytes: ByteArray, val mimeType: String)
+
+    /**
+     * Makes [image] fit in [compressionThreshold] bytes for an MMS: upright (EXIF rotation applied),
+     * at most [MMS_IMAGE_MAX_SIDE] px, as JPEG (PNG if it has transparency), lowering the quality
+     * then the size until it fits. Small JPEG/PNG/WebP images are sent as they are.
+     */
     suspend fun compressImage(
         image: Uri,
         compressionThreshold: Int
-    ): ByteArray? {
+    ): CompressedImage? {
         return withContext(Dispatchers.IO) {
+            val mimeType = context.contentResolver.getType(image) ?: "image/jpeg"
             val inputBytes = context
                 .contentResolver
                 .openInputStream(image)
@@ -321,45 +332,83 @@ class CuteTelephonyManager(
                     inputStream.readBytes()
                 } ?: return@withContext null
 
-            if (inputBytes.size < compressionThreshold) return@withContext inputBytes
-            val mimeType = context.contentResolver.getType(image)
+            if (inputBytes.size < compressionThreshold && mimeType in MMS_SAFE_IMAGE_TYPES) {
+                return@withContext CompressedImage(inputBytes, mimeType)
+            }
 
             ensureActive()
 
             withContext(Dispatchers.Default) {
-                val bitmap = BitmapFactory.decodeByteArray(inputBytes, 0, inputBytes.size)
-                    ?: return@withContext inputBytes
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(inputBytes, 0, inputBytes.size, bounds)
+                // Decoding a 12+ MP photo at full size only to shrink it wastes a lot of memory
+                var sampleSize = 1
+                while (max(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= MMS_IMAGE_MAX_SIDE) {
+                    sampleSize *= 2
+                }
+                val decoded = BitmapFactory.decodeByteArray(
+                    inputBytes,
+                    0,
+                    inputBytes.size,
+                    BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                ) ?: return@withContext CompressedImage(inputBytes, mimeType)
 
-                ensureActive()
+                // Re-encoding drops the EXIF orientation, so photos would arrive sideways
+                var bitmap = decoded.rotatedLike(inputBytes)
+                val keepPng = mimeType == "image/png" && bitmap.hasAlpha()
+                val format = if (keepPng) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+                var quality = 90
+                var outputBytes = inputBytes
 
-                val compressFormat = when (mimeType) {
-                    "image/png" -> Bitmap.CompressFormat.PNG
-                    "image/jpeg" -> Bitmap.CompressFormat.JPEG
-                    "image/webp" -> if (Build.VERSION.SDK_INT >= 30) {
-                        Bitmap.CompressFormat.WEBP_LOSSLESS
-                    } else Bitmap.CompressFormat.WEBP
-
-                    else -> Bitmap.CompressFormat.JPEG
+                while (true) {
+                    outputBytes = ByteArrayOutputStream().use { outputStream ->
+                        bitmap.compress(format, quality, outputStream)
+                        outputStream.toByteArray()
+                    }
+                    if (outputBytes.size <= compressionThreshold || !isActive) break
+                    if (!keepPng && quality > 50) {
+                        quality -= 10
+                        continue
+                    }
+                    if (max(bitmap.width, bitmap.height) <= MMS_IMAGE_MIN_SIDE) break
+                    bitmap = Bitmap.createScaledBitmap(
+                        bitmap,
+                        (bitmap.width * 0.75f).toInt(),
+                        (bitmap.height * 0.75f).toInt(),
+                        true
+                    )
                 }
 
-                var outputBytes: ByteArray
-                var quality = 90
-
-                do {
-                    ByteArrayOutputStream().use { outputStream ->
-                        bitmap.compress(compressFormat, quality, outputStream)
-                        outputBytes = outputStream.toByteArray()
-                        quality -= (quality * 0.1).roundToInt()
-                    }
-                } while (isActive &&
-                    outputBytes.size > compressionThreshold &&
-                    quality > 5 &&
-                    compressFormat != Bitmap.CompressFormat.PNG
-                )
-
-                outputBytes
+                CompressedImage(outputBytes, if (keepPng) "image/png" else "image/jpeg")
             }
         }
+    }
+
+    private fun Bitmap.rotatedLike(imageBytes: ByteArray): Bitmap {
+        val orientation = runCatching {
+            ExifInterface(ByteArrayInputStream(imageBytes)).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.postRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.postRotate(270f)
+                matrix.postScale(-1f, 1f)
+            }
+            else -> return this
+        }
+        return Bitmap.createBitmap(this, 0, 0, width, height, matrix, true)
     }
 
     suspend fun saveSmsToDevice(
@@ -396,4 +445,10 @@ class CuteTelephonyManager(
      */
     suspend fun blockNumbers(numbers: List<String>): Boolean = context.blockNumbers(numbers)
 
+    private companion object {
+        const val MMS_IMAGE_MAX_SIDE = 1600
+        const val MMS_IMAGE_MIN_SIDE = 320
+        // Sent untouched when small enough, other types (HEIC...) aren't shown by every phone
+        val MMS_SAFE_IMAGE_TYPES = setOf("image/jpeg", "image/png", "image/webp")
+    }
 }
