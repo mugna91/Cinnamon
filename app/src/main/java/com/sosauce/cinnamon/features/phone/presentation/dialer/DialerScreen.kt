@@ -47,6 +47,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,14 +59,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastMap
 import androidx.paging.compose.LazyPagingItems
@@ -206,6 +212,22 @@ fun DialpadPanel(
     )
     val focusRequester = rememberFocusRequester()
     val haptic = LocalHapticFeedback.current
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    var fieldWidth by remember { mutableIntStateOf(0) }
+    val baseStyle = MaterialTheme.typography.headlineMedium
+    // Big centered number, shrunk only as much as needed to fit between the icons
+    val numberStyle = remember(textFieldState.text, fieldWidth, baseStyle) {
+        val available = fieldWidth - with(density) { NUMBER_FIELD_DECORATIONS.roundToPx() }
+        val fullWidth = textMeasurer.measure(
+            text = textFieldState.text.toString(),
+            style = baseStyle.copy(fontSize = NUMBER_MAX_FONT_SIZE.sp),
+            maxLines = 1
+        ).size.width
+        val scale = if (fullWidth <= available || available <= 0) 1f else available / fullWidth.toFloat()
+        val fontSize = (NUMBER_MAX_FONT_SIZE * scale).coerceAtLeast(NUMBER_MIN_FONT_SIZE).sp
+        baseStyle.copy(fontSize = fontSize, lineHeight = fontSize * 1.2f, textAlign = TextAlign.Center)
+    }
 
     Column(
         modifier = modifier
@@ -234,9 +256,11 @@ fun DialpadPanel(
                     state = textFieldState,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     shape = RoundedCornerShape(50.dp),
+                    textStyle = numberStyle,
                     modifier = Modifier
                         .padding(10.dp)
                         .fillMaxWidth()
+                        .onSizeChanged { fieldWidth = it.width }
                         .focusRequester(focusRequester),
                     colors = TextFieldDefaults.colors(
                         focusedIndicatorColor = Color.Transparent,
@@ -246,7 +270,9 @@ fun DialpadPanel(
                     ),
                     placeholder = {
                         Text(
-                            text = stringResource(R.string.enter_number)
+                            text = stringResource(R.string.enter_number),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     },
                     leadingIcon = {
@@ -536,3 +562,10 @@ fun SharedTransitionScope.DialerResults(
         }
     }
 }
+
+// sp
+private const val NUMBER_MAX_FONT_SIZE = 34f
+private const val NUMBER_MIN_FONT_SIZE = 18f
+
+// Leading and trailing icons (48dp each) plus the text field's horizontal padding
+private val NUMBER_FIELD_DECORATIONS = 128.dp
