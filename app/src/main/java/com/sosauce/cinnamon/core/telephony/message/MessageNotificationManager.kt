@@ -11,6 +11,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
@@ -21,6 +23,8 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.net.toUri
+import com.materialkolor.dynamicColorScheme
+import com.materialkolor.dynamiccolor.ColorSpec
 import com.sosauce.cinnamon.R
 import com.sosauce.cinnamon.app.MainActivity
 import com.sosauce.cinnamon.core.NumberLookup
@@ -28,6 +32,7 @@ import com.sosauce.cinnamon.core.datastore.UserPreferences
 import com.sosauce.cinnamon.core.system.receivers.CopyOtpReceiver
 import com.sosauce.cinnamon.core.system.receivers.MarkAsReadReceiver
 import com.sosauce.cinnamon.core.system.receivers.MessageReplyReceiver
+import com.sosauce.cinnamon.core.ui.appSeedColor
 import com.sosauce.cinnamon.core.utils.CuteIntents
 import com.sosauce.cinnamon.core.utils.RESULT_KEY
 import com.sosauce.cinnamon.core.utils.THREAD_ID
@@ -47,6 +52,32 @@ class MessageNotificationManager(
     private val numberLookup: NumberLookup,
     private val userPreferences: UserPreferences
 ) {
+
+    // Letter avatars follow the app's colors, kept up to date with the chosen seed
+    @Volatile
+    private var avatarColors = AvatarColors(AVATAR_BACKGROUND, AVATAR_FOREGROUND)
+
+    init {
+        scope.launch {
+            userPreferences.seedColor.collect { chosen ->
+                val wallpaperSeed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    Color(context.getColor(android.R.color.system_accent1_500))
+                } else Color.Unspecified
+                val scheme = dynamicColorScheme(
+                    seedColor = appSeedColor(chosen, wallpaperSeed),
+                    isDark = false,
+                    specVersion = ColorSpec.SpecVersion.SPEC_2025
+                )
+                avatarColors = AvatarColors(
+                    background = scheme.primaryContainer.toArgb(),
+                    foreground = scheme.onPrimaryContainer.toArgb()
+                )
+            }
+        }
+    }
+
+    private class AvatarColors(val background: Int, val foreground: Int)
+
 
     private val flag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -357,13 +388,13 @@ class MessageNotificationManager(
             center,
             center,
             center,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AVATAR_BACKGROUND }
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = avatarColors.background }
         )
 
         val firstLetter = name?.firstOrNull()?.takeIf { it.isLetter() }
         if (firstLetter != null) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = AVATAR_FOREGROUND
+                color = avatarColors.foreground
                 textSize = AVATAR_SIZE / 2f
                 textAlign = Paint.Align.CENTER
                 typeface = ResourcesCompat.getFont(context, R.font.google_sans_flex)
@@ -374,7 +405,7 @@ class MessageNotificationManager(
         } else {
             val inset = AVATAR_SIZE / 4
             ContextCompat.getDrawable(context, R.drawable.contact_filled)?.mutate()?.apply {
-                setTint(AVATAR_FOREGROUND)
+                setTint(avatarColors.foreground)
                 setBounds(inset, inset, AVATAR_SIZE - inset, AVATAR_SIZE - inset)
                 draw(canvas)
             }
@@ -393,8 +424,9 @@ class MessageNotificationManager(
         const val MESSAGES_GROUP = "messages_group"
 
         private const val AVATAR_SIZE = 192
-        private const val AVATAR_BACKGROUND = 0xFFF4A7BD.toInt()
-        private const val AVATAR_FOREGROUND = 0xFF5C1A2E.toInt()
+        // until the app's colors are known
+        private const val AVATAR_BACKGROUND = 0xFFD9E2FF.toInt()
+        private const val AVATAR_FOREGROUND = 0xFF001946.toInt()
 
         /** Marks notifications posted while the app lock hides message content */
         private const val EXTRA_CONTENT_HIDDEN = "com.sosauce.cinnamon.CONTENT_HIDDEN"
