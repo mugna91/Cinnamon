@@ -125,6 +125,8 @@ class CallingViewModel(
             is CallAction.HoldAndAnswer -> activeState?.ringingCall?.let { inCallRepository.answer(it.id) }
             is CallAction.EndAndAnswer -> activeState?.ringingCall?.let { inCallRepository.endAndAnswer(it.id) }
             is CallAction.SwapCalls -> inCallRepository.swap()
+            is CallAction.MergeCalls -> inCallRepository.merge()
+            is CallAction.AddCall -> viewModelScope.launch { _events.send(CallEvents.OpenDialer) }
             is CallAction.SaveScratchpadToContact -> viewModelScope.launch {
                 val contactId = state.value.contactId
                 val saved = contactId != -1L &&
@@ -184,7 +186,8 @@ data class CallingState(
     val activeSim: CuteSimCard = CuteSimCard(),
     val isHdAudio: Boolean = false,
     val isWifiCall: Boolean = false,
-    val otherCall: OtherCall? = null // second call (call waiting / on hold), null when there's only one call
+    val otherCall: OtherCall? = null, // second call (call waiting / on hold), null when there's only one call
+    val canMerge: Boolean = false
 
 )
 
@@ -213,6 +216,8 @@ sealed interface CallAction {
     data object HoldAndAnswer : CallAction
     data object EndAndAnswer : CallAction
     data object SwapCalls : CallAction
+    data object MergeCalls : CallAction
+    data object AddCall : CallAction
     data object SaveScratchpadToContact : CallAction
     data class FinishPostCall(val keepNote: Boolean) : CallAction
     data object TextScratchpad : CallAction
@@ -232,4 +237,9 @@ sealed interface CallEvents {
     data class ScratchpadSavedToContact(val saved: Boolean) : CallEvents
 
     data class OpenTextComposer(val number: String, val note: String) : CallEvents
+
+    /**
+     * Add call: the dialer opens on top, placing a call there holds the current one
+     */
+    data object OpenDialer : CallEvents
 }

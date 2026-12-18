@@ -129,6 +129,18 @@ class InCallRepository(
     }
 
     /**
+     * Merges the two calls into a conference, the way AOSP's InCallUI does
+     */
+    fun merge() {
+        val calls = callsById.values.filter {
+            it.compatState == Call.STATE_ACTIVE || it.compatState == Call.STATE_HOLDING
+        }
+        val call = calls.firstOrNull { it.compatState == Call.STATE_ACTIVE } ?: calls.firstOrNull() ?: return
+        val other = call.conferenceableCalls.firstOrNull()
+        if (other != null) call.conference(other) else call.mergeConference()
+    }
+
+    /**
      * Ends the active call (a call already on hold stays on hold), then answers [ringingId]
      */
     fun endAndAnswer(ringingId: String) {

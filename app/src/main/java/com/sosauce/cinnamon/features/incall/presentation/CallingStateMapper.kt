@@ -77,7 +77,10 @@ class CallingStateMapper(
                     isHolding = other.state == CallState.HOLDING,
                     timeSpentInCall = other.elapsedSeconds(now)
                 )
-            }
+            },
+            // Only offered when the network supports conferences
+            canMerge = state.secondaryCall != null &&
+                    (primary.capabilities.canMerge || state.secondaryCall?.capabilities?.canMerge == true)
         )
     }
 

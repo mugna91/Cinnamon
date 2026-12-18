@@ -75,7 +75,7 @@ fun CallBottomBar(
     callUiState: CallingState
 ) {
 
-    val interactionSources = List(4) { remember { MutableInteractionSource() } }
+    val interactionSources = List(5) { remember { MutableInteractionSource() } }
     var paneContent by remember { mutableStateOf(DialerPaneContent.NOTHING) }
 
     val isEnded = callUiState.callState == CallUiState.ENDED
@@ -133,9 +133,25 @@ fun CallBottomBar(
             isActive = paneContent == DialerPaneContent.DIALPAD,
             icon = R.drawable.dialpad,
             label = R.string.dialpad
-        )
+        ),
+        // Two calls: merge them; one ongoing call: add another
+        if (callUiState.otherCall != null) {
+            CallAction(
+                onClick = { onCallAction(CallAction.MergeCalls) },
+                isActive = false,
+                icon = R.drawable.call_merge,
+                label = R.string.merge_calls
+            ).takeIf { callUiState.canMerge }
+        } else {
+            CallAction(
+                onClick = { onCallAction(CallAction.AddCall) },
+                isActive = false,
+                icon = R.drawable.add_call,
+                label = R.string.add_call
+            ).takeIf { callUiState.callState == CallUiState.ONGOING }
+        }
 
-    )
+    ).filterNotNull()
 
 
 

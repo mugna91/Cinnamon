@@ -104,6 +104,10 @@ class CallActivity : ComponentActivity() {
                         )
                         finish()
                     }
+
+                    is CallEvents.OpenDialer -> startActivity(
+                        Intent(Intent.ACTION_DIAL, null, this@CallActivity, MainActivity::class.java)
+                    )
                 }
             }
 
