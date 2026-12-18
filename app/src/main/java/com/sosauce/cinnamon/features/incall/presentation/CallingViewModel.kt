@@ -159,7 +159,9 @@ class CallingViewModel(
             LaunchCallResult.NotAllowed -> _events.send(CallEvents.RequestDefaultDialer)
             is LaunchCallResult.NeedsSimSelection -> _simPicker.value = SimPickerState(number, result.choices)
             LaunchCallResult.Started -> Unit
-            LaunchCallResult.ServiceCodeSent, LaunchCallResult.Failed -> _events.send(CallEvents.NoCallToShow)
+            // With a call already going on (add call) the call screen has to stay
+            LaunchCallResult.ServiceCodeSent, LaunchCallResult.Failed ->
+                if (activeState == null) _events.send(CallEvents.NoCallToShow)
         }
     }
 

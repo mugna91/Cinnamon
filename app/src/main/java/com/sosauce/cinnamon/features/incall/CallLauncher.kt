@@ -36,7 +36,6 @@ class CallLauncher(
         forcedHandle: PhoneAccountHandle? = null
     ): LaunchCallResult {
         return try {
-            if (telecomManager.isInCall) return LaunchCallResult.Failed
 
             val phoneAccountHandle = when (val resolution = resolvePhoneAccountHandle(forcedHandle)) {
                 is HandleResolution.Use -> resolution.handle
