@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.OutcomeReceiver
 import android.os.PowerManager
+import android.provider.CallLog
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.CallEndpoint
@@ -13,8 +14,12 @@ import android.telecom.CallEndpointException
 import android.telecom.InCallService
 import android.telecom.TelecomManager
 import androidx.annotation.RequiresApi
+import androidx.core.content.contentValuesOf
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.INCOMING_CALL_FULLSCREEN
+import com.sosauce.cinnamon.core.datastore.UserPreferences
 import com.sosauce.cinnamon.core.datastore.dataStore
+import com.sosauce.cinnamon.core.telephony.blocking.currentCountryIso
+import com.sosauce.cinnamon.core.telephony.blocking.findRuleFor
 import com.sosauce.cinnamon.core.utils.safeStartActivity
 import com.sosauce.cinnamon.features.incall.presentation.CallActivity
 import kotlinx.coroutines.CoroutineScope
@@ -22,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -37,6 +43,7 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
 
     private val inCallRepository by inject<InCallRepository>()
     private val callNotificationManager by inject<CallNotificationManager>()
+    private val userPreferences by inject<UserPreferences>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var notificationJob: Job? = null
     private val proximity by lazy {
@@ -103,6 +110,20 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
         val state = call.compatState
         if (state == Call.STATE_SELECT_PHONE_ACCOUNT) selectFallbackPhoneAccount(call)
 
+        // The call screening service never sees calls from contacts, so blocked prefixes are
+        // also checked here, before the call shows up anywhere
+        val number = call.details?.handle?.schemeSpecificPart
+        if (state == Call.STATE_RINGING && !number.isNullOrBlank()) {
+            scope.launch {
+                val rule = userPreferences.blockedPrefixes.first().findRuleFor(number, currentCountryIso())
+                if (rule?.calls == true) blockRingingCall(call, number) else showCall(call, state)
+            }
+            return
+        }
+        showCall(call, state)
+    }
+
+    private fun showCall(call: Call, state: Int) {
         val launchUi = when (state) {
             Call.STATE_ACTIVE, Call.STATE_HOLDING, Call.STATE_DISCONNECTING, Call.STATE_DISCONNECTED -> false
             else -> true // ringing, or an outgoing call that's still being set up
@@ -110,6 +131,34 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
         // Read by the notification job after its first suspension, so it's set in time
         val id = inCallRepository.onCallAdded(call)
         if (launchUi) launchUiFor = id
+    }
+
+    private fun blockRingingCall(call: Call, number: String) {
+        try {
+            getSystemService(TelecomManager::class.java)?.silenceRinger()
+        } catch (_: SecurityException) {
+        }
+        call.reject(false, null)
+
+        // Telecom logs it as rejected or missed: mark it as blocked once it's written
+        val since = call.details.creationTimeMillis - 1000
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            repeat(10) {
+                delay(500)
+                val updated = try {
+                    contentResolver.update(
+                        CallLog.Calls.CONTENT_URI,
+                        contentValuesOf(CallLog.Calls.TYPE to CallLog.Calls.BLOCKED_TYPE),
+                        "${CallLog.Calls.NUMBER} = ? AND ${CallLog.Calls.DATE} >= ? AND " +
+                                "${CallLog.Calls.TYPE} IN (${CallLog.Calls.MISSED_TYPE}, ${CallLog.Calls.REJECTED_TYPE})",
+                        arrayOf(number, since.toString())
+                    )
+                } catch (_: Exception) {
+                    0
+                }
+                if (updated > 0) return@launch
+            }
+        }
     }
 
     override fun onCallRemoved(call: Call?) {
