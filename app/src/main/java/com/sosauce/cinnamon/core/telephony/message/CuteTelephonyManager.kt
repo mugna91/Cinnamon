@@ -367,7 +367,8 @@ class CuteTelephonyManager(
         message: String,
         messageType: Int,
         read: Int,
-        subscriptionId: Int? = null
+        subscriptionId: Int? = null,
+        dateSent: Long? = null
     ): Uri? = withContext(Dispatchers.IO) {
 
         val values = contentValuesOf(
@@ -380,6 +381,9 @@ class CuteTelephonyManager(
         ).apply {
             if (subscriptionId != null) {
                 put(Telephony.Sms.SUBSCRIPTION_ID, subscriptionId)
+            }
+            if (dateSent != null && dateSent > 0) {
+                put(Telephony.Sms.DATE_SENT, dateSent)
             }
         }
 

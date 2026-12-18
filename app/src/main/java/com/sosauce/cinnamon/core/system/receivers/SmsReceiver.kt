@@ -52,7 +52,9 @@ class SmsReceiver : BroadcastReceiver(), KoinComponent {
                     message = message,
                     messageType = Sms.MESSAGE_TYPE_INBOX,
                     read = 0,
-                    subscriptionId = subscriptionId
+                    subscriptionId = subscriptionId,
+                    // when the sender sent it, shown in the message info
+                    dateSent = firstPart.timestampMillis
                 )
                 if (threadId.toString() in archived) return@launch
                 messagesNotificationManager.sendOrAppendMessageNotification(
