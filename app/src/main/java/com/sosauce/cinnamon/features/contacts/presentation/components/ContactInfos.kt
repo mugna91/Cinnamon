@@ -86,7 +86,7 @@ fun ContactInfos(
     val eventOffset = state.details.websites.count()
     val noteOffset = eventOffset + state.details.events.count()
     val ringtoneOffset = noteOffset + if (state.details.note?.isNotEmpty() == true) 1 else 0
-    val aboutItemCount = ringtoneOffset + 1
+    val aboutItemCount = ringtoneOffset
 
     val ringtonePicker = rememberLauncherForActivityResult(PickRingtone()) { picked ->
         picked?.let { onHandleContactDetailsAction(ContactDetailsAction.SetRingtone(it.uri)) }
@@ -111,7 +111,6 @@ fun ContactInfos(
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (hasInfo) {
             Column {
-                HeaderText(stringResource(R.string.contact_info))
                 state.contact.phoneNumbers.forEachIndexed { index, number ->
                     CuteListItem(
                         onClick = {
@@ -285,8 +284,7 @@ fun ContactInfos(
                 }
             }
         }
-        Column {
-            HeaderText(stringResource(R.string.about_contact, state.contact.displayName))
+        if (aboutItemCount > 0) Column {
             state.details.websites.forEachIndexed { index, website ->
                 CuteListItem(
                     onLongClick = { copyValue(website, R.string.copied_to_clipboard) },
@@ -348,6 +346,10 @@ fun ContactInfos(
                     }
                 ) { Text(note) }
             }
+        }
+        // Like Google's Phone app: the contact settings start with the ringtone
+        Column {
+            HeaderText(stringResource(R.string.contact_settings))
             CuteListItem(
                 onClick = {
                     try {
@@ -356,7 +358,7 @@ fun ContactInfos(
                         onHandleContactDetailsAction(ContactDetailsAction.RingtonePickerUnavailable)
                     }
                 },
-                shape = CuteListItemDefaults.getItemShape(ringtoneOffset, aboutItemCount),
+                shape = CuteListItemDefaults.getItemShape(0, 1),
                 backgroundColor = MaterialTheme.colorScheme.surfaceContainer,
                 leadingContent = {
                     InfoLeadingIcon(icon = R.drawable.ringtone, visible = true)

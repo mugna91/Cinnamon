@@ -84,7 +84,6 @@ import com.sosauce.cinnamon.core.ui.components.buttons.CuteNavigationButtonSurfa
 import com.sosauce.cinnamon.core.ui.components.dialogs.BlockUnblockDialog
 import com.sosauce.cinnamon.core.ui.components.items.CuteListItem
 import com.sosauce.cinnamon.core.ui.components.items.CuteListItemDefaults
-import com.sosauce.cinnamon.core.ui.components.text.HeaderText
 import com.sosauce.cinnamon.core.utils.SharedTransitionKeys
 import com.sosauce.cinnamon.features.contacts.presentation.components.ContactActionsRow
 import com.sosauce.cinnamon.features.contacts.presentation.components.ContactInfos
@@ -360,7 +359,6 @@ fun SharedTransitionScope.ContactDetailsScreen(
                             )
                             Spacer(Modifier.height(16.dp))
                             Column {
-                                HeaderText(stringResource(R.string.contact_settings))
                                 ContactSettingItem(
                                     icon = R.drawable.share,
                                     text = R.string.share_contact,
