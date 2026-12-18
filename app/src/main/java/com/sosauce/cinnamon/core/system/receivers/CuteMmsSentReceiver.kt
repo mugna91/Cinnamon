@@ -11,11 +11,8 @@ import java.io.File
 
 class CuteMmsSentReceiver : MmsSentReceiver() {
 
-
     override fun onMessageStatusUpdated(context: Context?, intent: Intent?, resultCode: Int) {
         super.onMessageStatusUpdated(context, intent, resultCode)
-
-        println("I forgot: resultCode $resultCode")
 
         updateMmsStatus(context!!, intent!!, resultCode)
 
@@ -27,8 +24,6 @@ class CuteMmsSentReceiver : MmsSentReceiver() {
             Telephony.Mms.MESSAGE_BOX_SENT
         } else Telephony.Mms.MESSAGE_BOX_FAILED
 
-        println("I forgot: MESSAGE BOX $messageBox")
-
         val values = contentValuesOf(Telephony.Mms.MESSAGE_BOX to messageBox)
 
         context.contentResolver.update(uri, values, null, null)
@@ -37,7 +32,6 @@ class CuteMmsSentReceiver : MmsSentReceiver() {
             File(it).delete()
         }
     }
-
 
     companion object {
         private const val EXTRA_CONTENT_URI = "content_uri"

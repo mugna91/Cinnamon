@@ -127,7 +127,6 @@ fun SelectedTopBar(
                     onClick = {
                         val message =
                             sweetSelectState.selectedItems.firstOrNull()?.body ?: return@IconButton
-                        println("forward, selected top bar: $message")
                         onNavigate(
                             Screen.Forwarding(message)
                         )

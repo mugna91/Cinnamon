@@ -200,10 +200,8 @@ class UserPreferences(
             if (savedId == ASK_EVERY_TIME_PHONE_HANDLE_ID) {
                 null
             } else if (savedId.isEmpty()) {
-                println("Testing - Saved ID is empty")
                 telecomManager.getDefaultOutgoingPhoneAccount(PhoneAccount.SCHEME_TEL)
             } else {
-                println("Testing - Saved ID is equal to: $savedId")
                 telecomManager.callCapablePhoneAccounts.fastFirstOrNull { handle ->
                     handle.id == savedId
                 }
@@ -214,7 +212,6 @@ class UserPreferences(
     suspend fun saveDefaultPhoneHandleId(handle: PhoneAccountHandle) {
         context.dataStore.edit { preferences ->
             preferences[DEFAULT_PHONE_HANDLE_ID] = handle.id
-            println("Testing - Saved ID: ${handle.id}")
         }
     }
 

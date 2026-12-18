@@ -67,7 +67,6 @@ fun ForwardingScreen(
                     Conversation(
                         modifier = Modifier.animateItem(),
                         onClick = {
-                            println("forward, clicking convo: ${state.messageToForward}")
                             onNavigate(
                                 Screen.ConversationDetails(
                                     threadId = conversation.threadId,
