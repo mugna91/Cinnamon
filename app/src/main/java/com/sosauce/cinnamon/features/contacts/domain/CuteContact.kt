@@ -48,7 +48,8 @@ data class ContactPhone(
     val number: String,
     val type: Int,
     val isDefault: Boolean,
-    val isBlocked: Boolean = false
+    val isBlocked: Boolean = false,
+    val label: String? = null // the custom label, for TYPE_CUSTOM
 )
 
 data class ContactEmail(

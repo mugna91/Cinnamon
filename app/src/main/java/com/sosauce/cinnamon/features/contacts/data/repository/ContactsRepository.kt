@@ -691,8 +691,9 @@ class ContactsRepository(
                 ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
                 ContactsContract.CommonDataKinds.Phone.NUMBER,
                 ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER,
-                ContactsContract.Data.MIMETYPE,
+                ContactsContract.CommonDataKinds.Phone.TYPE,
                 ContactsContract.CommonDataKinds.Phone.IS_PRIMARY,
+                ContactsContract.CommonDataKinds.Phone.LABEL,
             ),
             contactIds?.let {
                 "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} IN (${
@@ -718,7 +719,9 @@ class ContactsRepository(
                     ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER
                 )
             val typeColumn =
-                cursor.getColumnIndexOrThrow(ContactsContract.Data.MIMETYPE)
+                cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.TYPE)
+            val labelColumn =
+                cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.LABEL)
             val primColumn =
                 cursor.getColumnIndexOrThrow(
                     ContactsContract.CommonDataKinds.Phone.IS_PRIMARY
@@ -741,7 +744,8 @@ class ContactsRepository(
                         number = number.beautifyNumber(),
                         type = cursor.getInt(typeColumn),
                         isDefault = isDefault,
-                        isBlocked = BlockedNumberContract.isBlocked(context, number)
+                        isBlocked = BlockedNumberContract.isBlocked(context, number),
+                        label = cursor.getString(labelColumn)
                     )
                 } else if (isDefault && !existing.isDefault) {
                     phones[key] = existing.copy(isDefault = true)
