@@ -4,6 +4,7 @@ package com.sosauce.cinnamon.features.contacts.presentation.components
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.provider.ContactsContract
 import android.widget.Toast
 import androidx.compose.material3.DropdownMenu
@@ -193,10 +194,7 @@ fun ContactInfos(
                     CuteListItem(
                         onLongClick = { copyValue(email.email, R.string.copied_to_clipboard) },
                         onClick = {
-                            val intent = Intent(Intent.ACTION_SENDTO, "mailto:".toUri())
-                                .apply {
-                                    putExtra(Intent.EXTRA_EMAIL, email.email)
-                                }
+                            val intent = Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", email.email, null))
                             context.safeStartActivity(
                                 intent = intent,
                                 errorMessage = resources.getString(R.string.no_email_app_found)

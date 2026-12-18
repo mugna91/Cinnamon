@@ -2,6 +2,8 @@
 
 package com.sosauce.cinnamon.features.contacts.presentation.components
 
+import android.content.Intent
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.size
@@ -18,12 +20,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.util.fastMap
 import com.sosauce.cinnamon.R
 import com.sosauce.cinnamon.app.navigation.Screen
 import com.sosauce.cinnamon.core.utils.getThreadIdOrCreate
+import com.sosauce.cinnamon.core.utils.safeStartActivity
 import com.sosauce.cinnamon.features.contacts.presentation.ContactDetailsAction
 import com.sosauce.cinnamon.features.contacts.presentation.ContactDetailsState
 import com.sosauce.cinnamon.features.contacts.presentation.components.dialogs.NumberPickerDialog
@@ -39,6 +43,7 @@ fun ContactActionsRow(
 ) {
 
     val context = LocalContext.current
+    val resources = LocalResources.current
     val interactionSources = List(4) { remember { MutableInteractionSource() } }
     var showNumberPicker by remember { mutableStateOf(false) }
     var action by remember { mutableStateOf(NumberPickerAction.MESSAGE) }
@@ -74,6 +79,22 @@ fun ContactActionsRow(
                                 )
                             onNavigate(Screen.ConversationDetails(threadId))
                         }
+                    }
+                )
+            )
+        }
+        if (state.details.emails.isNotEmpty()) {
+            add(
+                ContactActionsItem(
+                    icon = R.drawable.email,
+                    description = R.string.email,
+                    onClick = {
+                        val emails = state.details.emails
+                        val email = (emails.firstOrNull { it.isDefault } ?: emails.first()).email
+                        context.safeStartActivity(
+                            intent = Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", email, null)),
+                            errorMessage = resources.getString(R.string.no_email_app_found)
+                        )
                     }
                 )
             )
