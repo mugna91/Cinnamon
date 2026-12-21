@@ -91,8 +91,11 @@ class CallLauncher(
                     } catch (_: SecurityException) {
                         null
                     }
+                    // Add call places a call while one is going on: only a call that started
+                    // while the prompt was up cancels this one
+                    val wasInCall = telecomManager.isInCall
                     confirmation.awaitConfirmation(number, label)
-                    if (telecomManager.isInCall) return LaunchCallResult.Failed
+                    if (!wasInCall && telecomManager.isInCall) return LaunchCallResult.Failed
                     if (phoneAccountHandle != null &&
                         phoneAccountHandle !in telecomManager.callCapablePhoneAccounts.orEmpty()
                     ) return LaunchCallResult.Failed
