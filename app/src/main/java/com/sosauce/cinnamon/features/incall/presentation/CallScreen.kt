@@ -38,10 +38,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -178,6 +181,7 @@ fun CallScreen(
                 ) {
                     CallerInfo(
                         callUiState = callUiState,
+                        onCallAction = onCallAction,
                         avatarSize = 120.dp,
                         pulseScale1 = { pulseScale1.value },
                         pulseScale2 = { pulseScale2.value },
@@ -199,11 +203,14 @@ fun CallScreen(
             } else {
                 CallerInfo(
                     callUiState = callUiState,
+                    onCallAction = onCallAction,
                     avatarSize = 184.dp,
                     pulseScale1 = { pulseScale1.value },
                     pulseScale2 = { pulseScale2.value },
                     modifier = Modifier
                         .padding(paddingValues)
+                        // A conference's participants can make it taller than the screen
+                        .verticalScroll(rememberScrollState())
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                         .padding(top = 32.dp)
@@ -217,6 +224,7 @@ fun CallScreen(
 @Composable
 private fun CallerInfo(
     callUiState: CallingState,
+    onCallAction: (CallAction) -> Unit,
     avatarSize: Dp,
     pulseScale1: () -> Float,
     pulseScale2: () -> Float,
@@ -348,6 +356,111 @@ private fun CallerInfo(
                 isWifiCall = callUiState.isWifiCall,
                 modifier = Modifier.padding(top = 12.dp)
             )
+        }
+        AnimatedVisibility(
+            visible = callUiState.conferenceParticipants.isNotEmpty() &&
+                    callUiState.callState != CallUiState.ENDED,
+            enter = expandVertically(bouncySpec()) + fadeIn(),
+            exit = shrinkVertically(bouncySpec()) + fadeOut()
+        ) {
+            ConferenceParticipants(
+                participants = callUiState.conferenceParticipants,
+                onCallAction = onCallAction,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp)
+            )
+        }
+    }
+}
+
+/**
+ * The calls merged into the conference: each one can be taken out of it, or hung up alone
+ */
+@Composable
+private fun ConferenceParticipants(
+    participants: List<ConferenceParticipant>,
+    onCallAction: (CallAction) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+    ) {
+        Text(
+            text = stringResource(R.string.in_conference),
+            style = MaterialTheme.typography.labelLargeEmphasized,
+            color = colors.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = colors.surfaceContainer,
+            contentColor = contentColorFor(colors.surfaceContainer),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(8.dp)) {
+                participants.forEach { participant ->
+                    val name = participant.displayName
+                        ?: participant.number.ifBlank { stringResource(R.string.unknown) }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                    ) {
+                        DefaultContactIcon(
+                            firstLetter = name.firstOrNull(),
+                            size = 40.dp,
+                            color = colors.surfaceContainerHighest
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 12.dp)
+                        ) {
+                            Text(
+                                text = name,
+                                style = MaterialTheme.typography.titleSmallEmphasized,
+                                maxLines = 1,
+                                modifier = Modifier.basicMarquee()
+                            )
+                            Text(
+                                text = if (participant.isHolding) {
+                                    stringResource(R.string.on_hold)
+                                } else {
+                                    DateUtils.formatElapsedTime(participant.timeSpentInCall)
+                                },
+                                style = MaterialTheme.typography.bodySmallEmphasized,
+                                color = colors.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                        if (participant.canSplit) {
+                            IconButton(
+                                onClick = { onCallAction(CallAction.SplitFromConference(participant.id)) },
+                                shapes = IconButtonDefaults.shapes()
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.call_split),
+                                    contentDescription = stringResource(R.string.split)
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = { onCallAction(CallAction.EndCall(participant.id)) },
+                            shapes = IconButtonDefaults.shapes()
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.hang_up_filled),
+                                contentDescription = stringResource(R.string.hang_up),
+                                tint = colors.error
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

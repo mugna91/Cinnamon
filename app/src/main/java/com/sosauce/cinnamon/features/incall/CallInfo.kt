@@ -49,6 +49,7 @@ data class CallCapabilities(
     val canReject: Boolean = false,
     val canDisconnect: Boolean = false,
     val canMerge: Boolean = false,
+    val canSeparate: Boolean = false, // leave a conference, back to a call of its own
     val canSwap: Boolean = false,
     val canRespondViaText: Boolean = false,
     val canMute: Boolean = false,

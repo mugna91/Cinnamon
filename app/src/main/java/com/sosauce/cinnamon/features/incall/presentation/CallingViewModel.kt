@@ -126,6 +126,8 @@ class CallingViewModel(
             is CallAction.EndAndAnswer -> activeState?.ringingCall?.let { inCallRepository.endAndAnswer(it.id) }
             is CallAction.SwapCalls -> inCallRepository.swap()
             is CallAction.MergeCalls -> inCallRepository.merge()
+            is CallAction.SplitFromConference -> inCallRepository.splitFromConference(action.callId)
+            is CallAction.EndCall -> inCallRepository.disconnect(action.callId)
             is CallAction.AddCall -> viewModelScope.launch { _events.send(CallEvents.OpenDialer) }
             is CallAction.SaveScratchpadToContact -> viewModelScope.launch {
                 val contactId = state.value.contactId
@@ -189,7 +191,8 @@ data class CallingState(
     val isHdAudio: Boolean = false,
     val isWifiCall: Boolean = false,
     val otherCall: OtherCall? = null, // second call (call waiting / on hold), null when there's only one call
-    val canMerge: Boolean = false
+    val canMerge: Boolean = false,
+    val conferenceParticipants: List<ConferenceParticipant> = emptyList() // when the main call is a conference
 
 )
 
@@ -202,6 +205,19 @@ data class OtherCall(
     val displayName: String? = null,
     val isHolding: Boolean = false,
     val timeSpentInCall: Long = 0
+)
+
+/**
+ * One of the calls merged into the conference shown as the main call
+ */
+@Stable
+data class ConferenceParticipant(
+    val id: String,
+    val number: String = "",
+    val displayName: String? = null,
+    val isHolding: Boolean = false,
+    val timeSpentInCall: Long = 0,
+    val canSplit: Boolean = false
 )
 
 sealed interface CallAction {
@@ -220,6 +236,8 @@ sealed interface CallAction {
     data object SwapCalls : CallAction
     data object MergeCalls : CallAction
     data object AddCall : CallAction
+    data class SplitFromConference(val callId: String) : CallAction
+    data class EndCall(val callId: String) : CallAction
     data object SaveScratchpadToContact : CallAction
     data class FinishPostCall(val keepNote: Boolean) : CallAction
     data object TextScratchpad : CallAction

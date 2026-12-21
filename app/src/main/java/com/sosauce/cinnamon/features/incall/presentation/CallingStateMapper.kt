@@ -83,9 +83,21 @@ class CallingStateMapper(
             },
             // Only offered when the network supports conferences
             canMerge = state.secondaryCall != null &&
-                    (primary.capabilities.canMerge || state.secondaryCall?.capabilities?.canMerge == true)
+                    (primary.capabilities.canMerge || state.secondaryCall?.capabilities?.canMerge == true),
+            conferenceParticipants = state.conferenceMembers
+                .filter { it.parentCallId == primary.id }
+                .map { it.toConferenceParticipant(now) }
         )
     }
+
+    private fun CallInfo.toConferenceParticipant(now: Long) = ConferenceParticipant(
+        id = id,
+        number = number?.beautifyNumber().orEmpty(),
+        displayName = contactName ?: carrierName,
+        isHolding = state == CallState.HOLDING,
+        timeSpentInCall = elapsedSeconds(now),
+        canSplit = capabilities.canSeparate
+    )
 
     private fun CallState.toUiState(): CallUiState = when (this) {
         CallState.RINGING -> CallUiState.RINGING

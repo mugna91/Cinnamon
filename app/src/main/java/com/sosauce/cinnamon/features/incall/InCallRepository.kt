@@ -141,6 +141,13 @@ class InCallRepository(
     }
 
     /**
+     * Takes [id] out of its conference, back to a call of its own
+     */
+    fun splitFromConference(id: String) {
+        callsById[id]?.splitFromConference()
+    }
+
+    /**
      * Ends the active call (a call already on hold stays on hold), then answers [ringingId]
      */
     fun endAndAnswer(ringingId: String) {
@@ -308,9 +315,11 @@ sealed interface InCallState {
 
     /**
      * @param calls Live calls (not disconnecting/disconnected), most important first, never empty
+     * @param conferenceMembers The live calls merged into a conference of [calls]
      */
     data class Active(
-        val calls: List<CallInfo>
+        val calls: List<CallInfo>,
+        val conferenceMembers: List<CallInfo> = emptyList()
     ) : InCallState {
         val primaryCall
             get() = calls.first()
@@ -318,6 +327,8 @@ sealed interface InCallState {
             get() = calls.getOrNull(1)
         val ringingCall
             get() = calls.firstOrNull { it.state == CallState.RINGING }
+        val allCalls
+            get() = calls + conferenceMembers
     }
 
     data object Idle : InCallState
@@ -330,7 +341,7 @@ sealed interface InCallState {
  * A disconnecting/disconnected call leaves the list, and the state is [InCallState.Ended] once it's empty.
  */
 private fun InCallState.withCall(info: CallInfo): InCallState {
-    val current = (this as? InCallState.Active)?.calls.orEmpty()
+    val current = (this as? InCallState.Active)?.allCalls.orEmpty()
     val existingIndex = current.indexOfFirst { it.id == info.id }
     val updated = if (existingIndex >= 0) {
         current.toMutableList().apply { this[existingIndex] = info }
@@ -341,23 +352,27 @@ private fun InCallState.withCall(info: CallInfo): InCallState {
 }
 
 private fun InCallState.withoutCall(id: String): InCallState {
-    val current = (this as? InCallState.Active)?.calls ?: return this
+    val current = (this as? InCallState.Active)?.allCalls ?: return this
     return current.filterNot { it.id == id }.toState(fallback = InCallState.Ended)
 }
 
 private fun InCallState.updateCall(id: String, transform: (CallInfo) -> CallInfo): InCallState {
     if (this !is InCallState.Active) return this
-    return copy(calls = calls.map { if (it.id == id) transform(it) else it })
+    return copy(
+        calls = calls.map { if (it.id == id) transform(it) else it },
+        conferenceMembers = conferenceMembers.map { if (it.id == id) transform(it) else it }
+    )
 }
 
 private fun List<CallInfo>.toState(fallback: InCallState): InCallState {
     // The calls merged into a conference are shown through the conference call
-    val live = filter { it.parentCallId == null }
-        .mapNotNull { call -> call.state.priority()?.let { call to it } }
+    val (members, calls) = filter { it.state.priority() != null }.partition { it.parentCallId != null }
+    val live = calls
+        .map { call -> call to call.state.priority()!! }
         .sortedBy { it.second }
         .map { it.first }
     return when {
-        live.isNotEmpty() -> InCallState.Active(live)
+        live.isNotEmpty() -> InCallState.Active(live, members)
         // A call disconnected, or the first update of a call that's already gone
         fallback is InCallState.Active -> InCallState.Ended
         else -> fallback

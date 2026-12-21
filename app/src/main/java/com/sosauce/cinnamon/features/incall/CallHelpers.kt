@@ -83,6 +83,7 @@ fun Call.toCapabilities(): CallCapabilities {
             else -> false
         },
         canMerge = details.hasCapability(Call.Details.CAPABILITY_MERGE_CONFERENCE),
+        canSeparate = details.hasCapability(Call.Details.CAPABILITY_SEPARATE_FROM_CONFERENCE),
         canSwap = details.hasCapability(Call.Details.CAPABILITY_SWAP_CONFERENCE),
         canRespondViaText = details.hasCapability(Call.Details.CAPABILITY_RESPOND_VIA_TEXT),
         canMute = details.hasCapability(Call.Details.CAPABILITY_MUTE),
