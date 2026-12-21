@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.sosauce.cinnamon.R
 import com.sosauce.cinnamon.app.navigation.Screen
+import com.sosauce.cinnamon.core.ui.components.dialogs.CallConfirmationDialog
 import com.sosauce.cinnamon.core.ui.components.dialogs.SimPickerDialog
 import com.sosauce.nekobites.animations.AnimatedFab
 import com.sosauce.nekobites.helpers.ObserveAsEvents
@@ -126,6 +127,7 @@ private fun SharedTransitionScope.OverlayDialer(
             is DialerEvent.RequestDefaultDialer -> requestDefaultDialer()
         }
     }
+    CallConfirmationDialog(viewModel.callConfirmation)
     val simPicker by viewModel.simPicker.collectAsStateWithLifecycle()
     simPicker?.let { picker ->
         SimPickerDialog(

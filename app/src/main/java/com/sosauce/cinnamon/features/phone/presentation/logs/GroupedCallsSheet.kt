@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.sosauce.cinnamon.app.navigation.Screen
 import com.sosauce.cinnamon.features.phone.domain.CallPresentation
+import com.sosauce.cinnamon.features.phone.domain.CallTrigger
 import com.sosauce.cinnamon.features.phone.domain.CuteCallLog
 
 /**
@@ -61,7 +62,7 @@ fun GroupedCallsSheet(
                     numberOfAppearance = 1,
                     onClick = {
                         if (call.presentation == CallPresentation.ALLOWED) {
-                            onHandleCallLogsActions(CallLogsAction.CallNumber(call.number))
+                            onHandleCallLogsActions(CallLogsAction.CallNumber(call.number, CallTrigger.IMPLICIT))
                         }
                     },
                     onLongClick = {},
