@@ -13,11 +13,14 @@ import com.sosauce.cinnamon.core.datastore.UserPreferences
 import com.sosauce.cinnamon.core.repository.SimsRepository
 import com.sosauce.cinnamon.core.telephony.PhoneNumberNormalizer
 import com.sosauce.cinnamon.features.phone.domain.CallConfirmation
+import com.sosauce.cinnamon.features.phone.domain.CallConfirmationMode
 import com.sosauce.cinnamon.features.phone.domain.CallTrigger
 import com.sosauce.cinnamon.features.phone.domain.SimChoice
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import java.io.IOException
+import kotlinx.coroutines.withContext
 
 /**
  * Places outgoing calls and sends service codes (USSD/MMI). It's NOT responsible for calls once
@@ -114,29 +117,37 @@ class CallLauncher(
         }
     }
 
+    /**
+     * Reads the setting first: when no prompt is needed, nothing else runs before placing the call.
+     * Off the main thread, because the emergency number check asks the phone process, which can
+     * be busy with the call already going on (add call) and freeze the whole app meanwhile
+     */
     @Suppress("DEPRECATION")
-    private suspend fun needsConfirmation(number: String, trigger: CallTrigger): Boolean {
-        if (trigger == CallTrigger.NUMBER_PICKER) return false
-        val networkNumber = PhoneNumberUtils.extractNetworkPortion(number)
-        // Skip confirmation if the emergency number check fails
-        val emergency = try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                telephonyManager.isEmergencyNumber(networkNumber)
-            } else {
-                PhoneNumberUtils.isEmergencyNumber(networkNumber)
+    private suspend fun needsConfirmation(number: String, trigger: CallTrigger): Boolean =
+        withContext(Dispatchers.IO) {
+            if (trigger == CallTrigger.NUMBER_PICKER) return@withContext false
+            val mode = try {
+                userPreferences.callConfirmationMode.first()
+            } catch (_: IOException) {
+                CallConfirmationMode.EVERY_CALL
             }
-        } catch (_: IllegalStateException) {
-            true
-        } catch (_: UnsupportedOperationException) {
-            true
+            if (!mode.needsConfirmation(trigger)) return@withContext false
+
+            val networkNumber = PhoneNumberUtils.extractNetworkPortion(number)
+            // Skip confirmation if the emergency number check fails
+            val emergency = try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    telephonyManager.isEmergencyNumber(networkNumber)
+                } else {
+                    PhoneNumberUtils.isEmergencyNumber(networkNumber)
+                }
+            } catch (_: IllegalStateException) {
+                true
+            } catch (_: UnsupportedOperationException) {
+                true
+            }
+            !emergency
         }
-        if (emergency) return false
-        return try {
-            userPreferences.callConfirmationMode.first().needsConfirmation(trigger)
-        } catch (_: IOException) {
-            true
-        }
-    }
 
     /**
      * USSD/MMI codes start with * or # and end with #.
