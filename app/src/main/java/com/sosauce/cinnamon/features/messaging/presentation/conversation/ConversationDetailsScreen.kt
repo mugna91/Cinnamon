@@ -26,8 +26,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,6 +69,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -335,11 +339,18 @@ fun SharedTransitionScope.ConversationDetailsScreen(
                 CompositionLocalProvider(
                     LocalDensity provides scaledDensity
                 ) {
+                    val layoutDirection = LocalLayoutDirection.current
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize(),
                         state = listState,
-                        contentPadding = paddingValues,
+                        contentPadding = PaddingValues(
+                            start = paddingValues.calculateStartPadding(layoutDirection),
+                            top = paddingValues.calculateTopPadding(),
+                            end = paddingValues.calculateEndPadding(layoutDirection),
+                            // Some room between the newest message and the text field
+                            bottom = paddingValues.calculateBottomPadding() + 8.dp
+                        ),
                         reverseLayout = true
                     ) {
 

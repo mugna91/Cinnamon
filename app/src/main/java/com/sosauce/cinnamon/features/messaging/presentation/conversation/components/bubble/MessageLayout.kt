@@ -74,10 +74,6 @@ fun MessageLayout(
     val config = LocalConfiguration.current
     val alignment =
         if (message.type == MessageType.RECEIVED) Alignment.Start else Alignment.End
-    val verticalPadding = when (sandwichPosition) {
-        SandwichPosition.SOLO -> 5.dp
-        else -> 1.dp
-    }
     val interactionSource = rememberInteractionSource()
     val isPressed by interactionSource.collectIsPressedAsState()
     val bubbleScale by animateFloatAsState(
@@ -104,7 +100,14 @@ fun MessageLayout(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = verticalPadding)
+            // A run of messages from the same side sits close together, the runs stay apart
+            // by the same gap: before, the first and last of a run had the gap inside a run
+            .padding(
+                start = 10.dp,
+                end = 10.dp,
+                top = if (isFirstOfRun) RUN_GAP else IN_RUN_GAP,
+                bottom = if (isLastOfRun) RUN_GAP else IN_RUN_GAP
+            )
             .background(selectionColor, RoundedCornerShape(24.dp))
             .combinedClickable(
                 interactionSource = interactionSource,
@@ -112,7 +115,6 @@ fun MessageLayout(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-        //.padding(horizontal = 5.dp, vertical = verticalPadding)
 
     ) {
         if (showSender && isFirstOfRun && sender != null) {
@@ -302,3 +304,7 @@ fun BubbleShape(
         )
     }
 }
+
+// Half the space between two runs of messages, and between two messages of a run
+private val RUN_GAP = 5.dp
+private val IN_RUN_GAP = 1.dp
