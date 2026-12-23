@@ -64,7 +64,9 @@ class CallRecordingIndex(
             val inWindow = if (recording.isEndTime) {
                 recording.timestamp >= callStart && recording.timestamp <= until
             } else {
-                recording.timestamp <= callEnd + TOLERANCE_MS
+                // The call's duration counts from the answer, the call log's date from the ringing:
+                // a recording started on answering a short call can come after "start + duration"
+                recording.timestamp <= callEnd + RING_TOLERANCE_MS
             }
             if (!inWindow) continue
             val recordingNumber = recording.number
@@ -112,6 +114,7 @@ class CallRecordingIndex(
         val EMPTY = CallRecordingIndex(emptyList())
         private const val TOLERANCE_MS = 15_000L
         private const val END_TOLERANCE_MS = 120_000L
+        private const val RING_TOLERANCE_MS = 60_000L
         private const val MIN_SIGNIFICANT_DIGITS = 6
         private const val COMPARED_DIGITS = 9
 

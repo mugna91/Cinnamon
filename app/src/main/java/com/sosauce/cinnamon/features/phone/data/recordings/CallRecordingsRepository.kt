@@ -83,8 +83,10 @@ class CallRecordingsRepository(
                     CallLog.Calls.CACHED_NAME,
                     CallLog.Calls.TYPE
                 ),
-                "${CallLog.Calls.DATE} BETWEEN ? AND ? AND ${CallLog.Calls.DURATION} > 0",
-                arrayOf(from.toString(), to.toString()),
+                // Numbers written in the query like the call log does: bound as text, they can
+                // compare as text against the date and match nothing
+                "${CallLog.Calls.DATE} >= $from AND ${CallLog.Calls.DATE} <= $to AND ${CallLog.Calls.DURATION} > 0",
+                null,
                 "${CallLog.Calls.DATE} DESC"
             )?.use { cursor ->
                 while (cursor.moveToNext()) {
