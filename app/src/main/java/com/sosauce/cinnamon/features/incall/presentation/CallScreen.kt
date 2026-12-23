@@ -81,6 +81,7 @@ import com.sosauce.cinnamon.core.datastore.rememberIsLandscape
 import com.sosauce.cinnamon.core.ui.CinnamonTheme
 import com.sosauce.cinnamon.core.ui.barsContentTransform
 import com.sosauce.cinnamon.core.ui.components.DefaultContactIcon
+import com.sosauce.cinnamon.core.ui.components.text.AnimatedTime
 import com.sosauce.cinnamon.features.incall.AudioRoute
 import com.sosauce.cinnamon.features.incall.presentation.components.CallBottomBar
 import com.sosauce.cinnamon.features.incall.presentation.components.CallQualityIcons
@@ -537,10 +538,18 @@ private fun CallStatusPill(callUiState: CallingState) {
                 )
             }
             Spacer(Modifier.width(8.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLargeEmphasized
-            )
+            if (callUiState.callState == CallUiState.ONGOING) {
+                // Its digits roll like the recordings player's
+                AnimatedTime(
+                    text = label.text,
+                    style = MaterialTheme.typography.labelLargeEmphasized
+                )
+            } else {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLargeEmphasized
+                )
+            }
         }
     }
 }

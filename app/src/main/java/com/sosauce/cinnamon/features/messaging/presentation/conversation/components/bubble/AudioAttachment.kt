@@ -4,14 +4,10 @@ package com.sosauce.cinnamon.features.messaging.presentation.conversation.compon
 
 import android.annotation.SuppressLint
 import android.net.Uri
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -49,7 +45,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -57,6 +52,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.buttons.PlayPauseButton
 import com.sosauce.cinnamon.core.ui.components.buttons.WavySlider
+import com.sosauce.cinnamon.core.ui.components.text.AnimatedTime
 import com.sosauce.cinnamon.core.utils.toMediaTime
 import com.sosauce.nekobites.animations.AnimatedDrawable
 import com.sosauce.nekobites.animations.AnimatedDrawableFile
@@ -237,31 +233,4 @@ fun AudioAttachment(
         }
     }
 
-}
-
-@Composable
-private fun AnimatedTime(
-    text: String,
-    style: TextStyle,
-    color: Color
-) {
-    Row {
-        text.forEachIndexed { index, char ->
-            key(index) {
-                AnimatedContent(
-                    targetState = char,
-                    transitionSpec = {
-                        (slideInVertically(bouncySpec()) { it }) togetherWith
-                                (slideOutVertically(bouncySpec()) { -it })
-                    }
-                ) { c ->
-                    Text(
-                        text = c.toString(),
-                        style = style,
-                        color = color
-                    )
-                }
-            }
-        }
-    }
 }
