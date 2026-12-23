@@ -204,6 +204,15 @@ fun CallLogItem(
                 )
             }
         }
+        if (onPlayRecording != null) {
+            add(
+                MoreOptions(
+                    onClick = onPlayRecording,
+                    icon = R.drawable.graphic_eq,
+                    text = R.string.listen_recording
+                )
+            )
+        }
         if (canUseNumber) {
             // A contact is blocked with all of its numbers, like from its details
             add(
@@ -222,15 +231,6 @@ fun CallLogItem(
                     icon = R.drawable.dialpad,
                     text = R.string.block_prefix,
                     tint = MaterialTheme.colorScheme.error
-                )
-            )
-        }
-        if (onPlayRecording != null) {
-            add(
-                MoreOptions(
-                    onClick = onPlayRecording,
-                    icon = R.drawable.graphic_eq,
-                    text = R.string.listen_recording
                 )
             )
         }
