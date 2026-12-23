@@ -101,9 +101,7 @@ fun SettingsScreen(
                     ScrollPage(paddingValues) { SettingsNavigation() }
                 }
                 entry<SettingsScreens.Contacts> {
-                    ScrollPage(paddingValues) {
-                        SettingsContacts(onNavigateToBlocked = { backStack.add(SettingsScreens.Blocked) })
-                    }
+                    ScrollPage(paddingValues) { SettingsContacts() }
                 }
                 entry<SettingsScreens.Blocked> {
                     ScrollPage(paddingValues) { SettingsBlocked() }
@@ -190,6 +188,12 @@ private fun SettingsHome(
             name = stringResource(R.string.phone),
             description = stringResource(R.string.phone_settings_desc),
             onClick = { backStack.add(SettingsScreens.Phone) }
+        ),
+        SettingsEntry(
+            icon = R.drawable.block,
+            name = stringResource(R.string.call_blocking),
+            description = stringResource(R.string.call_blocking_desc),
+            onClick = { backStack.add(SettingsScreens.Blocked) }
         ),
         SettingsEntry(
             icon = R.drawable.graphic_eq,

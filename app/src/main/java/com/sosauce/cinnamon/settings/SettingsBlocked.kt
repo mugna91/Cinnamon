@@ -1,6 +1,7 @@
 package com.sosauce.cinnamon.settings
 
 import android.content.ActivityNotFoundException
+import android.provider.BlockedNumberContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.basicMarquee
@@ -13,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
@@ -22,6 +24,7 @@ import com.sosauce.cinnamon.core.telephony.blocking.BlockRule
 import com.sosauce.cinnamon.core.telephony.blocking.COUNTRY_CALLING_CODES
 import com.sosauce.cinnamon.core.ui.components.DefaultContactIcon
 import com.sosauce.cinnamon.core.ui.components.dialogs.BlockUnblockDialog
+import com.sosauce.cinnamon.core.utils.PermissionUtils
 import com.sosauce.cinnamon.core.utils.beautifyNumber
 import com.sosauce.cinnamon.settings.components.BlockNumberDialog
 import com.sosauce.cinnamon.settings.components.BlockRuleDialog
@@ -38,6 +41,26 @@ import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun SettingsBlocked() {
+    val context = LocalContext.current
+    val isDefaultSms by PermissionUtils.observeHasDefaultApp(PermissionUtils.SMS)
+    val isDefaultDialer by PermissionUtils.observeHasDefaultApp(PermissionUtils.DIALER)
+    val canUserBlock = remember { BlockedNumberContract.canCurrentUserBlockNumbers(context) }
+
+    // Android only lets the default phone or SMS app read and change the blocked numbers
+    if ((isDefaultSms || isDefaultDialer) && canUserBlock) {
+        SettingsBlockedContent()
+    } else {
+        SettingsGroup(title = stringResource(R.string.call_blocking)) {
+            SettingsEmptyState(
+                icon = R.drawable.block,
+                text = stringResource(R.string.call_blocking_unavailable)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsBlockedContent() {
 
     val viewModel = koinViewModel<BlockedViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
