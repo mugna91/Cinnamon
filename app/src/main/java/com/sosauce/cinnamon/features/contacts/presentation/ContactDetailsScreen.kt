@@ -55,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,11 +85,16 @@ import com.sosauce.cinnamon.core.ui.components.buttons.CuteNavigationButtonSurfa
 import com.sosauce.cinnamon.core.ui.components.dialogs.BlockUnblockDialog
 import com.sosauce.cinnamon.core.ui.components.items.CuteListItem
 import com.sosauce.cinnamon.core.ui.components.items.CuteListItemDefaults
+import com.sosauce.cinnamon.core.ui.components.text.HeaderText
 import com.sosauce.cinnamon.core.utils.SharedTransitionKeys
+import com.sosauce.cinnamon.core.utils.beautifyNumber
 import com.sosauce.cinnamon.features.contacts.presentation.components.ContactActionsRow
 import com.sosauce.cinnamon.features.contacts.presentation.components.ContactInfos
 import com.sosauce.cinnamon.features.contacts.presentation.components.dialogs.AccountPickerDialog
 import com.sosauce.cinnamon.features.contacts.presentation.components.dialogs.DeleteContactDialog
+import com.sosauce.cinnamon.features.phone.data.recordings.CallRecording
+import com.sosauce.cinnamon.features.phone.presentation.recordings.CallRecordingSheet
+import com.sosauce.cinnamon.features.phone.presentation.recordings.recordingDescription
 import com.sosauce.nekobites.components.LoadingBox
 import kotlinx.coroutines.launch
 
@@ -97,9 +103,18 @@ fun SharedTransitionScope.ContactDetailsScreen(
     state: ContactDetailsState,
     onNavigateBack: () -> Unit,
     onNavigate: (Screen) -> Unit,
-    onHandleContactDetailsAction: (ContactDetailsAction) -> Unit
+    onHandleContactDetailsAction: (ContactDetailsAction) -> Unit,
+    recordings: List<CallRecording> = emptyList()
 ) {
 
+    var playingRecording by remember { mutableStateOf<CallRecording?>(null) }
+    playingRecording?.let { recording ->
+        CallRecordingSheet(
+            recording = recording,
+            title = state.contact.displayName,
+            onDismissRequest = { playingRecording = null }
+        )
+    }
     var showBlockDialog by remember { mutableStateOf(false) }
     var blockEmailsToo by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
@@ -357,6 +372,13 @@ fun SharedTransitionScope.ContactDetailsScreen(
                                 onHandleContactDetailsAction = onHandleContactDetailsAction,
                                 onNavigate = onNavigate
                             )
+                            if (recordings.isNotEmpty()) {
+                                Spacer(Modifier.height(16.dp))
+                                ContactRecordings(
+                                    recordings = recordings,
+                                    onPlay = { playingRecording = it }
+                                )
+                            }
                             Spacer(Modifier.height(16.dp))
                             Column {
                                 ContactSettingItem(
@@ -489,6 +511,79 @@ fun SharedTransitionScope.ContactDetailsScreen(
 
 
 }
+
+/**
+ * The recordings of calls with the contact, the latest ones first, all of them on request
+ */
+@Composable
+private fun ContactRecordings(
+    recordings: List<CallRecording>,
+    onPlay: (CallRecording) -> Unit
+) {
+    val context = LocalContext.current
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val shown = if (showAll) recordings else recordings.take(RECORDINGS_SHOWN)
+    val hasMore = recordings.size > shown.size
+    val count = shown.size + if (hasMore) 1 else 0
+
+    Column {
+        HeaderText(stringResource(R.string.call_recordings))
+        shown.forEachIndexed { index, recording ->
+            CuteListItem(
+                onClick = { onPlay(recording) },
+                shape = CuteListItemDefaults.getItemShape(index, count),
+                backgroundColor = MaterialTheme.colorScheme.surfaceContainer,
+                leadingContent = {
+                    Icon(
+                        painter = painterResource(R.drawable.graphic_eq),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 10.dp)
+                    )
+                },
+                trailingContent = {
+                    Icon(
+                        painter = painterResource(R.drawable.play),
+                        contentDescription = stringResource(R.string.listen_recording),
+                        modifier = Modifier.padding(end = 10.dp)
+                    )
+                }
+            ) {
+                Text(
+                    text = recordingDescription(context, recording),
+                    maxLines = 1,
+                    modifier = Modifier.basicMarquee()
+                )
+                recording.number?.let { number ->
+                    Text(
+                        text = number.beautifyNumber(),
+                        style = MaterialTheme.typography.bodyMediumEmphasized.copy(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    )
+                }
+            }
+        }
+        if (hasMore) {
+            CuteListItem(
+                onClick = { showAll = true },
+                shape = CuteListItemDefaults.getItemShape(count - 1, count),
+                backgroundColor = MaterialTheme.colorScheme.surfaceContainer,
+                leadingContent = {
+                    Icon(
+                        painter = painterResource(R.drawable.call_log),
+                        contentDescription = null,
+                        modifier = Modifier.padding(start = 10.dp)
+                    )
+                }
+            ) {
+                Text(stringResource(R.string.show_all_recordings, recordings.size))
+            }
+        }
+    }
+}
+
+private const val RECORDINGS_SHOWN = 3
 
 @Composable
 private fun ContactSettingItem(

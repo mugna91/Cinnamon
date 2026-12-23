@@ -19,6 +19,7 @@ import com.sosauce.cinnamon.features.contacts.data.repository.ContactsRepository
 import com.sosauce.cinnamon.features.contacts.domain.CuteContact
 import com.sosauce.cinnamon.features.contacts.domain.CuteContactDetails
 import com.sosauce.cinnamon.features.contacts.domain.CuteRawContact
+import com.sosauce.cinnamon.features.phone.data.recordings.CallRecordingsRepository
 import com.sosauce.cinnamon.features.phone.domain.CallConfirmation
 import com.sosauce.cinnamon.features.phone.domain.CallTrigger
 import com.sosauce.cinnamon.features.phone.domain.SimChoice
@@ -48,8 +49,25 @@ class ContactDetailsViewModel(
     private val contactsRepository: ContactsRepository,
     private val contactSettingsDao: ContactSettingsDao,
     private val callLauncher: CallLauncher,
-    private val contactGroupsRepository: ContactGroupsRepository
+    private val contactGroupsRepository: ContactGroupsRepository,
+    private val callRecordingsRepository: CallRecordingsRepository
 ) : AndroidViewModel(application) {
+
+    // Read once for both the screen and its recordings
+    private val contact = contactsRepository.fetchContact(contactId)
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
+
+    // Recordings of calls with this contact, newest first
+    val recordings = combine(
+        callRecordingsRepository.index,
+        contact
+    ) { index, contact ->
+        index.forNumbers(contact.phoneNumbers.map { it.number })
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun refreshRecordings() = callRecordingsRepository.refresh()
 
 
     private val _events = Channel<ContactDetailsEvent>()
@@ -70,7 +88,7 @@ class ContactDetailsViewModel(
     private val _state = MutableStateFlow(ContactDetailsState())
     val state = combine(
         _state,
-        contactsRepository.fetchContact(contactId),
+        contact,
         details,
         contactSettingsDao.getContactSettings(contactId),
         labels

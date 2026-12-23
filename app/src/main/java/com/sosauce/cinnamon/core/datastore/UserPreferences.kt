@@ -20,6 +20,7 @@ import com.sosauce.cinnamon.core.datastore.PreferencesKeys.APP_LOCK_TIMEOUT
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.APP_LOCK_USE_BIOMETRICS
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.ARCHIVED_CONVOS
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.BLOCKED_PREFIXES
+import com.sosauce.cinnamon.core.datastore.PreferencesKeys.CALL_RECORDING_FOLDERS
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.DEFAULT_MESSAGES_SIM
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.DEFAULT_PHONE_HANDLE_ID
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.ENABLE_DELIVERY_REPORTS
@@ -170,6 +171,11 @@ class UserPreferences(
 
     val blockedPrefixes: Flow<List<BlockRule>> = context.dataStore.data.map { preferences ->
         preferences[BLOCKED_PREFIXES].orEmpty().mapNotNull(BlockRule::decode).sortedBy { it.prefix }
+    }
+
+    /** Tree URIs of the folders call recorders (BCR, ShizuCallRecorder) save into */
+    val callRecordingFolders: Flow<Set<String>> = context.dataStore.data.map { preferences ->
+        preferences[CALL_RECORDING_FOLDERS].orEmpty()
     }
 
     /** Adds [rule], replacing the one with the same prefix */

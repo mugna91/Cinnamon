@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -281,11 +282,19 @@ fun Nav(
                             )
                         }
 
+                        val recordings by viewModel.recordings.collectAsStateWithLifecycle()
+                        // For the recordings made since the screen was last shown
+                        LifecycleResumeEffect(viewModel) {
+                            viewModel.refreshRecordings()
+                            onPauseOrDispose { }
+                        }
+
                         ContactDetailsScreen(
                             state = state,
                             onNavigateBack = backStack::navigateBack,
                             onNavigate = backStack::navigate,
-                            onHandleContactDetailsAction = viewModel::handleContactDetailsAction
+                            onHandleContactDetailsAction = viewModel::handleContactDetailsAction,
+                            recordings = recordings
                         )
                     }
                     entry<Screen.Calls>(metadata = ::tabMetadata) {
@@ -293,6 +302,12 @@ fun Nav(
                         val viewModel = koinViewModel<CallLogsViewModel>()
                         val state by viewModel.state.collectAsStateWithLifecycle()
                         val callLogs = viewModel.callLogs.collectAsLazyPagingItems()
+                        val recordings by viewModel.recordings.collectAsStateWithLifecycle()
+                        // For the recordings made since the call log was last shown
+                        LifecycleResumeEffect(viewModel) {
+                            viewModel.refreshRecordings()
+                            onPauseOrDispose { }
+                        }
 
                         ObserveAsEvents(viewModel.events) { event ->
                             when (event) {
@@ -319,7 +334,8 @@ fun Nav(
                                 callLogs = callLogs,
                                 textFieldState = viewModel.textFieldState,
                                 onNavigate = backStack::navigate,
-                                onHandleCallLogsActions = viewModel::handleCallLogsAction
+                                onHandleCallLogsActions = viewModel::handleCallLogsAction,
+                                recordings = recordings
                             )
                         }
                     }

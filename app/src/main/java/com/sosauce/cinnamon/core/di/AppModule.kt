@@ -52,6 +52,7 @@ import com.sosauce.cinnamon.features.phone.data.backup.CallLogsBackupRepository
 import com.sosauce.cinnamon.features.phone.data.backup.CallLogsImportRepository
 import com.sosauce.cinnamon.features.phone.data.local.callLogs.CallLogDatabase
 import com.sosauce.cinnamon.features.phone.data.local.callLogs.CallLogDetailsDao
+import com.sosauce.cinnamon.features.phone.data.recordings.CallRecordingsRepository
 import com.sosauce.cinnamon.features.phone.data.repository.CallLogsRepository
 import com.sosauce.cinnamon.features.phone.data.repository.VoicemailsRepository
 import com.sosauce.cinnamon.features.incall.presentation.CallingViewModel
@@ -148,6 +149,7 @@ val appModule = module {
     singleOf(::ContactGroupsRepository)
     singleOf(::ConversationsRepository)
     singleOf(::CallLogsRepository)
+    singleOf(::CallRecordingsRepository)
     singleOf(::VoicemailsRepository)
     singleOf(::SimsRepository)
     singleOf(::MediaManager)

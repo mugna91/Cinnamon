@@ -20,7 +20,9 @@ data class CuteCallLog(
     val presentation: CallPresentation,
     val photo: Uri?,
     val sim: CuteSimCard?,
-    val note: String? = null
+    val note: String? = null,
+    val timestamp: Long = 0, // when the call started, in milliseconds
+    val durationSeconds: Long = 0
 ) {
     // in most case this should do it
     val hasContactAssociated: Boolean

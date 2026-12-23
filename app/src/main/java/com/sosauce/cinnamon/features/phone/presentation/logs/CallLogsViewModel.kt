@@ -16,6 +16,7 @@ import androidx.paging.map
 import com.sosauce.cinnamon.core.datastore.UserPreferences
 import com.sosauce.cinnamon.core.utils.listPagingConfig
 import com.sosauce.cinnamon.features.phone.data.model.GroupedCallLog
+import com.sosauce.cinnamon.features.phone.data.recordings.CallRecordingsRepository
 import com.sosauce.cinnamon.features.phone.data.repository.CallLogsPagingSource
 import com.sosauce.cinnamon.features.phone.data.repository.CallLogsRepository
 import com.sosauce.cinnamon.features.incall.CallLauncher
@@ -52,8 +53,14 @@ import kotlin.time.Duration.Companion.milliseconds
 class CallLogsViewModel(
     private val callLogsRepository: CallLogsRepository,
     private val userPreferences: UserPreferences,
-    private val callLauncher: CallLauncher
+    private val callLauncher: CallLauncher,
+    private val callRecordingsRepository: CallRecordingsRepository
 ) : ViewModel() {
+
+    // Recordings of calls made by BCR or ShizuCallRecorder, in the folders chosen in the settings
+    val recordings = callRecordingsRepository.index
+
+    fun refreshRecordings() = callRecordingsRepository.refresh()
 
     val textFieldState = TextFieldState()
 

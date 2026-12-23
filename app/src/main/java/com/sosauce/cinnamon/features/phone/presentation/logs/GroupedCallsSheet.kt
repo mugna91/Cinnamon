@@ -13,9 +13,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.sosauce.cinnamon.app.navigation.Screen
+import com.sosauce.cinnamon.features.phone.data.recordings.CallRecording
+import com.sosauce.cinnamon.features.phone.data.recordings.CallRecordingIndex
 import com.sosauce.cinnamon.features.phone.domain.CallPresentation
 import com.sosauce.cinnamon.features.phone.domain.CallTrigger
 import com.sosauce.cinnamon.features.phone.domain.CuteCallLog
@@ -30,7 +33,9 @@ fun GroupedCallsSheet(
     swipeLeft: String,
     onNavigate: (Screen) -> Unit,
     onHandleCallLogsActions: (CallLogsAction) -> Unit,
-    onDismissRequest: () -> Unit
+    onDismissRequest: () -> Unit,
+    recordings: CallRecordingIndex = CallRecordingIndex.EMPTY,
+    onPlayRecording: (CallRecording, CuteCallLog) -> Unit = { _, _ -> }
 ) {
     ModalBottomSheet(onDismissRequest = onDismissRequest) {
         Text(
@@ -54,6 +59,9 @@ fun GroupedCallsSheet(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
                     )
                 }
+                val recording = remember(recordings, call) {
+                    recordings.find(call.number, call.timestamp, call.durationSeconds)
+                }
                 CallLogItem(
                     modifier = Modifier.animateItem(),
                     callLog = call,
@@ -70,7 +78,8 @@ fun GroupedCallsSheet(
                     onNavigate = onNavigate,
                     onDeleteCallLog = { onHandleCallLogsActions(CallLogsAction.DeleteLogs(listOf(call.id))) },
                     swipeRight = swipeRight,
-                    swipeLeft = swipeLeft
+                    swipeLeft = swipeLeft,
+                    onPlayRecording = recording?.let { { onPlayRecording(it, call) } }
                 )
             }
         }

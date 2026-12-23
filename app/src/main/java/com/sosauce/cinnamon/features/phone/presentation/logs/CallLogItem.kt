@@ -86,7 +86,9 @@ fun CallLogItem(
     swipeRight: String,
     swipeLeft: String,
     // Shows every call grouped in this item (see "group subsequent calls")
-    onShowGroupedCalls: (() -> Unit)? = null
+    onShowGroupedCalls: (() -> Unit)? = null,
+    // Plays the recording of this call, null when it has none
+    onPlayRecording: (() -> Unit)? = null
 ) {
 
 
@@ -198,6 +200,15 @@ fun CallLogItem(
                     )
                 )
             }
+        }
+        if (onPlayRecording != null) {
+            add(
+                MoreOptions(
+                    onClick = onPlayRecording,
+                    icon = R.drawable.graphic_eq,
+                    text = R.string.listen_recording
+                )
+            )
         }
         if (callLog.note != null) {
             add(
@@ -371,6 +382,18 @@ fun CallLogItem(
                 },
                 trailingContent = {
                     Row {
+                        if (onPlayRecording != null) {
+                            IconButton(
+                                onClick = onPlayRecording,
+                                shapes = IconButtonDefaults.shapes()
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.graphic_eq),
+                                    contentDescription = stringResource(R.string.listen_recording),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                         IconButton(
                             onClick = { showMoreOptions = true },
                             shapes = IconButtonDefaults.shapes(),

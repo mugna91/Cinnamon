@@ -322,6 +322,15 @@
     <string name="add_call">Add call</string>
     <string name="conference_call">Conference call</string>
     <string name="split">Split</string>
+    <string name="call_recordings">Call recordings</string>
+    <string name="no_recording_folders">No folder chosen</string>
+    <string name="add_folder">Add a folder</string>
+    <string name="call_recordings_note">Choose the folder where BCR or ShizuCallRecorder save their recordings to listen to them from the call log and the contacts. The recordings are matched to calls by the date and number in their file name, as both apps write them by default.</string>
+    <string name="remove_recording_folder">Remove this folder?</string>
+    <string name="remove">Remove</string>
+    <string name="listen_recording">Listen to the recording</string>
+    <string name="show_all_recordings">Show all (%1$d)</string>
+    <string name="playback_speed">%1$s×</string>
     <string name="in_conference">In conference</string>
     <string name="hold_and_answer">Hold &amp; answer</string>
     <string name="end_and_answer">End &amp; answer</string>

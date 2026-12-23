@@ -57,9 +57,12 @@ import com.sosauce.cinnamon.core.utils.PermissionUtils
 import com.sosauce.cinnamon.core.utils.rememberSelectState
 import com.sosauce.cinnamon.core.utils.selectedAsState
 import com.sosauce.cinnamon.core.utils.selfAlignHorizontally
+import com.sosauce.cinnamon.features.phone.data.recordings.CallRecording
+import com.sosauce.cinnamon.features.phone.data.recordings.CallRecordingIndex
 import com.sosauce.cinnamon.features.phone.domain.CallPresentation
 import com.sosauce.cinnamon.features.phone.domain.CallTrigger
 import com.sosauce.cinnamon.features.phone.domain.CuteCallLog
+import com.sosauce.cinnamon.features.phone.presentation.recordings.CallRecordingSheet
 import com.sosauce.cinnamon.setup.SetupDefaultDialerScreen
 import com.sosauce.nekobites.components.LoadingBox
 import com.sosauce.nekobites.components.NoXFound
@@ -70,9 +73,19 @@ fun SharedTransitionScope.CallLogsScreen(
     callLogs: LazyPagingItems<CallLogsListItem>,
     textFieldState: TextFieldState,
     onNavigate: (Screen) -> Unit,
-    onHandleCallLogsActions: (CallLogsAction) -> Unit
+    onHandleCallLogsActions: (CallLogsAction) -> Unit,
+    recordings: CallRecordingIndex = CallRecordingIndex.EMPTY
 ) {
     val sweetSelectState = rememberSelectState<CuteCallLog>()
+    // The recording being listened to, with who the call was with
+    var playingRecording by remember { mutableStateOf<Pair<CallRecording, String>?>(null) }
+    playingRecording?.let { (recording, title) ->
+        CallRecordingSheet(
+            recording = recording,
+            title = title,
+            onDismissRequest = { playingRecording = null }
+        )
+    }
     var sortLogsAscending by rememberSortLogsAscending()
     val swipeRight by rememberCallLogSwipeRight()
     val swipeLeft by rememberCallLogSwipeLeft()
@@ -89,7 +102,9 @@ fun SharedTransitionScope.CallLogsScreen(
             swipeLeft = swipeLeft,
             onNavigate = onNavigate,
             onHandleCallLogsActions = onHandleCallLogsActions,
-            onDismissRequest = { onHandleCallLogsActions(CallLogsAction.DismissGroupedCalls) }
+            onDismissRequest = { onHandleCallLogsActions(CallLogsAction.DismissGroupedCalls) },
+            recordings = recordings,
+            onPlayRecording = { recording, call -> playingRecording = recording to call.displayName }
         )
     }
 
@@ -283,6 +298,9 @@ fun SharedTransitionScope.CallLogsScreen(
                                 is CallLogsListItem.Log -> {
                                     val callLog = item.log
                                     val isSelected by sweetSelectState.selectedAsState(callLog)
+                                    val recording = remember(recordings, callLog) {
+                                        recordings.find(callLog.number, callLog.timestamp, callLog.durationSeconds)
+                                    }
 
                                     CallLogItem(
                                         modifier = Modifier.animateItem(),
@@ -317,6 +335,9 @@ fun SharedTransitionScope.CallLogsScreen(
                                             onHandleCallLogsActions(
                                                 CallLogsAction.ShowGroupedCalls(item.startRow, item.count)
                                             )
+                                        },
+                                        onPlayRecording = recording?.let {
+                                            { playingRecording = it to callLog.displayName }
                                         }
                                     )
                                 }

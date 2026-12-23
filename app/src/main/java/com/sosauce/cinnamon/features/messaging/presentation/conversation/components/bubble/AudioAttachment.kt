@@ -71,7 +71,9 @@ import kotlin.time.Duration.Companion.seconds
 @Composable
 fun AudioAttachment(
     audio: Uri,
-    bubbleColor: Color
+    bubbleColor: Color,
+    modifier: Modifier = Modifier,
+    playbackSpeed: Float = 1f // call recordings can be listened to faster
 ) {
     val context = LocalContext.current
     var tempSliderValue by remember { mutableStateOf<Float?>(null) }
@@ -85,6 +87,10 @@ fun AudioAttachment(
         }
     }
 
+
+    LaunchedEffect(player, playbackSpeed) {
+        player.setPlaybackSpeed(playbackSpeed)
+    }
 
     RetainedEffect(player) {
 
@@ -149,7 +155,7 @@ fun AudioAttachment(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
+        modifier = modifier
             .widthIn(min = 270.dp)
             .background(bubbleColor, RoundedCornerShape(24.dp))
             .padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
