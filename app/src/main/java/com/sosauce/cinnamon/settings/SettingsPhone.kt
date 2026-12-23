@@ -37,7 +37,6 @@ import com.sosauce.cinnamon.core.ui.components.buttons.WavySlider
 import com.sosauce.cinnamon.core.utils.SwipeAction
 import com.sosauce.cinnamon.settings.components.AskEveryTimeSelector
 import com.sosauce.cinnamon.settings.components.CallConfirmationSetting
-import com.sosauce.cinnamon.settings.components.CallRecordingsSettings
 import com.sosauce.cinnamon.settings.components.PhoneAccountHandleSelector
 import com.sosauce.cinnamon.settings.components.NoSwipeAction
 import com.sosauce.cinnamon.settings.components.SpeedDialDialog
@@ -159,8 +158,6 @@ fun SettingsPhone() {
             )
         }
     }
-
-    CallRecordingsSettings()
 
     SwipeActionsSettings(
         options = listOf(

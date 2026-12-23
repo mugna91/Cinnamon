@@ -5,9 +5,12 @@ package com.sosauce.cinnamon.features.phone.data.recordings
 import android.content.Context
 import android.net.Uri
 import android.os.SystemClock
+import android.provider.CallLog
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
 import com.sosauce.cinnamon.core.datastore.UserPreferences
+import com.sosauce.cinnamon.features.phone.data.local.callLogs.CallLogDetailsDao
+import com.sosauce.cinnamon.features.phone.data.local.callLogs.RecordingLinkEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,6 +21,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /**
@@ -27,22 +31,77 @@ import org.json.JSONObject
 class CallRecordingsRepository(
     private val context: Context,
     userPreferences: UserPreferences,
+    private val callLogDetailsDao: CallLogDetailsDao,
     scope: CoroutineScope
 ) {
 
     private val refreshes = MutableStateFlow(0)
     private var lastScan = 0L
 
-    val index: StateFlow<CallRecordingIndex> = combine(
+    private val scanned = combine(
         userPreferences.callRecordingFolders,
         refreshes
     ) { folders, _ -> folders }
         .mapLatest { folders ->
             lastScan = SystemClock.elapsedRealtime()
-            CallRecordingIndex(folders.flatMap { scanFolder(it.toUri()) }.sortedBy { it.timestamp })
+            folders.flatMap { scanFolder(it.toUri()) }.sortedBy { it.timestamp }
         }
         .flowOn(Dispatchers.IO)
+
+    val index: StateFlow<CallRecordingIndex> = combine(
+        scanned,
+        callLogDetailsDao.observeRecordingLinks()
+    ) { recordings, links -> CallRecordingIndex(recordings, links) }
+        .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), CallRecordingIndex.EMPTY)
+
+    /**
+     * Ties [recording] to the call that started at [callStartMillis], for files named differently
+     */
+    suspend fun link(recording: CallRecording, callStartMillis: Long, number: String) {
+        callLogDetailsDao.linkRecording(
+            RecordingLinkEntity(recording.uri.toString(), callStartMillis, number)
+        )
+    }
+
+    suspend fun unlink(recording: CallRecording) {
+        callLogDetailsDao.unlinkRecording(recording.uri.toString())
+    }
+
+    /**
+     * The answered calls between [from] and [to], the only ones that can have a recording
+     */
+    suspend fun answeredCalls(from: Long, to: Long): List<RecordedCall> = withContext(Dispatchers.IO) {
+        val calls = mutableListOf<RecordedCall>()
+        try {
+            context.contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                arrayOf(
+                    CallLog.Calls.DATE,
+                    CallLog.Calls.DURATION,
+                    CallLog.Calls.NUMBER,
+                    CallLog.Calls.CACHED_NAME,
+                    CallLog.Calls.TYPE
+                ),
+                "${CallLog.Calls.DATE} BETWEEN ? AND ? AND ${CallLog.Calls.DURATION} > 0",
+                arrayOf(from.toString(), to.toString()),
+                "${CallLog.Calls.DATE} DESC"
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    calls += RecordedCall(
+                        startMillis = cursor.getLong(0),
+                        durationSeconds = cursor.getLong(1),
+                        number = cursor.getString(2).orEmpty(),
+                        name = cursor.getString(3)?.ifBlank { null },
+                        isIncoming = cursor.getInt(4) != CallLog.Calls.OUTGOING_TYPE
+                    )
+                }
+            }
+        } catch (_: SecurityException) {
+            // No call log permission
+        }
+        calls
+    }
 
     /**
      * Reads the folders again, for the recordings made since (at most every few seconds)

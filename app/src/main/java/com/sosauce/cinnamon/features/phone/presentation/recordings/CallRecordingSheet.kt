@@ -133,7 +133,7 @@ fun recordingDescription(context: Context, recording: CallRecording): String = b
     }
 }.joinToString(" · ")
 
-private fun Context.shareRecording(recording: CallRecording) {
+fun Context.shareRecording(recording: CallRecording) {
     val share = Intent(Intent.ACTION_SEND).apply {
         type = recording.mimeType
         putExtra(Intent.EXTRA_STREAM, recording.uri)

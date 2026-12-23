@@ -3,6 +3,7 @@ package com.sosauce.cinnamon.features.phone.data.recordings
 import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
+import com.sosauce.cinnamon.features.phone.data.local.callLogs.RecordingLinkEntity
 
 /**
  * A call recording made by another app (BCR, ShizuCallRecorder) in one of the chosen folders
@@ -25,14 +26,26 @@ enum class RecordingDirection { IN, OUT, CONFERENCE }
 
 /**
  * Every recording of the chosen folders, oldest first, to find the one of a call
+ *
+ * @param links recordings tied to a call by hand, which win over the file names
  */
 @Immutable
-class CallRecordingIndex(val recordings: List<CallRecording>) {
+class CallRecordingIndex(
+    val recordings: List<CallRecording>,
+    links: List<RecordingLinkEntity> = emptyList()
+) {
+    private val byUri = recordings.associateBy { it.uri.toString() }
+    private val linkByUri = links.filter { it.recordingUri in byUri }.associateBy { it.recordingUri }
+    private val linkByCallStart = linkByUri.values.associateBy { it.callStartMillis }
+
+    /** Tied to a call by hand */
+    fun isLinked(recording: CallRecording) = recording.uri.toString() in linkByUri
 
     /**
      * The recording of a call that started at [callStart] and lasted [durationSeconds], with [number]
      */
     fun find(number: String, callStart: Long, durationSeconds: Long): CallRecording? {
+        linkByCallStart[callStart]?.let { link -> return byUri[link.recordingUri] }
         if (recordings.isEmpty() || callStart <= 0 || durationSeconds <= 0) return null
         val callEnd = callStart + durationSeconds * 1000
         // A recording starts between the call being placed and its end (it waits for the answer),
@@ -46,6 +59,8 @@ class CallRecordingIndex(val recordings: List<CallRecording>) {
         for (i in first until recordings.size) {
             val recording = recordings[i]
             if (recording.timestamp > until) break
+            // Tied to another call by hand
+            if (recording.uri.toString() in linkByUri) continue
             val inWindow = if (recording.isEndTime) {
                 recording.timestamp >= callStart && recording.timestamp <= until
             } else {
@@ -76,7 +91,10 @@ class CallRecordingIndex(val recordings: List<CallRecording>) {
     fun forNumbers(numbers: Collection<String>): List<CallRecording> {
         if (numbers.isEmpty()) return emptyList()
         return recordings
-            .filter { recording -> recording.number?.let { n -> numbers.any { sameNumber(n, it) } } == true }
+            .filter { recording ->
+                val number = linkByUri[recording.uri.toString()]?.number ?: recording.number
+                number != null && numbers.any { sameNumber(number, it) }
+            }
             .asReversed()
     }
 
@@ -111,3 +129,15 @@ class CallRecordingIndex(val recordings: List<CallRecording>) {
         }
     }
 }
+
+/**
+ * An answered call, to show who a recording is with and to tie one to it by hand
+ */
+@Immutable
+data class RecordedCall(
+    val startMillis: Long,
+    val durationSeconds: Long,
+    val number: String,
+    val name: String?,
+    val isIncoming: Boolean
+)

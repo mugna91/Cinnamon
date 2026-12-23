@@ -52,6 +52,7 @@ import com.sosauce.cinnamon.features.phone.data.backup.CallLogsBackupRepository
 import com.sosauce.cinnamon.features.phone.data.backup.CallLogsImportRepository
 import com.sosauce.cinnamon.features.phone.data.local.callLogs.CallLogDatabase
 import com.sosauce.cinnamon.features.phone.data.local.callLogs.CallLogDetailsDao
+import com.sosauce.cinnamon.features.phone.data.local.callLogs.MIGRATION_1_2_CALL_LOGS
 import com.sosauce.cinnamon.features.phone.data.recordings.CallRecordingsRepository
 import com.sosauce.cinnamon.features.phone.data.repository.CallLogsRepository
 import com.sosauce.cinnamon.features.phone.data.repository.VoicemailsRepository
@@ -62,6 +63,7 @@ import com.sosauce.cinnamon.features.phone.presentation.voicemail.VoicemailViewM
 import com.sosauce.cinnamon.settings.AppLockSettingsViewModel
 import com.sosauce.cinnamon.settings.BackupViewModel
 import com.sosauce.cinnamon.settings.BlockedViewModel
+import com.sosauce.cinnamon.settings.CallRecordingsViewModel
 import com.sosauce.cinnamon.settings.ContactLabelsViewModel
 import com.sosauce.cinnamon.settings.SimsViewModel
 import com.sosauce.cinnamon.settings.SpeedDialViewModel
@@ -106,7 +108,7 @@ val appModule = module {
             context = androidContext(),
             klass = CallLogDatabase::class.java,
             name = "callLogs.db"
-        ).build().dao
+        ).addMigrations(MIGRATION_1_2_CALL_LOGS).build().dao
     }
 
     single { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
@@ -175,6 +177,7 @@ val appModule = module {
     viewModelOf(::BackupViewModel)
     viewModelOf(::ContactLabelsViewModel)
     viewModelOf(::BlockedViewModel)
+    viewModelOf(::CallRecordingsViewModel)
     viewModelOf(::StartConversationViewModel)
     viewModelOf(::EditContactViewModel)
     viewModelOf(::SimsViewModel)

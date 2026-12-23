@@ -41,6 +41,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachIndexed
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -61,6 +62,7 @@ import com.sosauce.nekobites.animations.rememberAnimatedShape
 import com.sosauce.nekobites.components.settings.SettingsCard
 import com.sosauce.nekobites.components.settings.SettingsEntry
 import com.sosauce.nekobites.components.settings.SettingsPage
+import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun SettingsScreen(
@@ -108,6 +110,15 @@ fun SettingsScreen(
                 }
                 entry<SettingsScreens.Phone> {
                     ScrollPage(paddingValues) { SettingsPhone() }
+                }
+                entry<SettingsScreens.CallRecordings> {
+                    val viewModel = koinViewModel<CallRecordingsViewModel>()
+                    val state by viewModel.state.collectAsStateWithLifecycle()
+                    SettingsCallRecordings(
+                        state = state,
+                        contentPadding = paddingValues,
+                        onAction = viewModel::handleAction
+                    )
                 }
                 entry<SettingsScreens.LookAndFeel> {
                     ScrollPage(paddingValues) { SettingsLookAndFeel(onNavigateToGlobalChatTheme) }
@@ -179,6 +190,12 @@ private fun SettingsHome(
             name = stringResource(R.string.phone),
             description = stringResource(R.string.phone_settings_desc),
             onClick = { backStack.add(SettingsScreens.Phone) }
+        ),
+        SettingsEntry(
+            icon = R.drawable.graphic_eq,
+            name = stringResource(R.string.call_recordings),
+            description = stringResource(R.string.call_recordings_desc),
+            onClick = { backStack.add(SettingsScreens.CallRecordings) }
         ),
         SettingsEntry(
             icon = R.drawable.security,

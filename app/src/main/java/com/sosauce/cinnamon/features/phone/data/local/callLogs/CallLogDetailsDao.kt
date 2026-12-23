@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface CallLogDetailsDao {
@@ -23,4 +24,13 @@ interface CallLogDetailsDao {
 
     @Query("SELECT * FROM calllogdetailsentity WHERE callStartMillis BETWEEN :from AND :to")
     suspend fun getCallLogDetailsBetween(from: Long, to: Long): List<CallLogDetailsEntity>
+
+    @Query("SELECT * FROM recordinglinkentity")
+    fun observeRecordingLinks(): Flow<List<RecordingLinkEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun linkRecording(link: RecordingLinkEntity)
+
+    @Query("DELETE FROM recordinglinkentity WHERE recordingUri = :recordingUri")
+    suspend fun unlinkRecording(recordingUri: String)
 }

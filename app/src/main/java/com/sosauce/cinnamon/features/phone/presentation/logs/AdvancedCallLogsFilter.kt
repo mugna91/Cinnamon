@@ -26,11 +26,22 @@ data class AdvancedCallLogsFilter(
      * SQL selection for the period and duration (the name goes through the search, see the ViewModel),
      * null when they don't restrict anything
      */
-    fun toSelection(today: LocalDate = LocalDate.now()): String? {
+    fun toSelection(today: LocalDate = LocalDate.now()): String? = listOfNotNull(
+        periodMillis(today)?.let { (from, until) ->
+            "${CallLog.Calls.DATE} >= $from AND ${CallLog.Calls.DATE} < $until"
+        },
+        duration.minSeconds?.let { "${CallLog.Calls.DURATION} >= $it" },
+        duration.maxSeconds?.let { "${CallLog.Calls.DURATION} <= $it" }
+    ).joinToString(" AND ").ifEmpty { null }
+
+    /**
+     * The period as milliseconds, from (included) until (excluded), null when it's any time
+     */
+    fun periodMillis(today: LocalDate = LocalDate.now()): Pair<Long, Long>? {
         val zone = ZoneId.systemDefault()
         fun LocalDate.startMillis() = atStartOfDay(zone).toInstant().toEpochMilli()
 
-        val days: Pair<LocalDate, LocalDate>? = when (period) {
+        val days: Pair<LocalDate, LocalDate> = when (period) {
             PeriodFilter.ANY -> null
             PeriodFilter.TODAY -> today to today
             PeriodFilter.LAST_7_DAYS -> today.minusDays(6) to today
@@ -40,16 +51,13 @@ data class AdvancedCallLogsFilter(
                 val end = customEndUtcMillis?.toUtcDate() ?: start
                 if (start != null && end != null) start to end else null
             }
-        }
-
-        return listOfNotNull(
-            days?.let { (first, last) ->
-                "${CallLog.Calls.DATE} >= ${first.startMillis()} AND ${CallLog.Calls.DATE} < ${last.plusDays(1).startMillis()}"
-            },
-            duration.minSeconds?.let { "${CallLog.Calls.DURATION} >= $it" },
-            duration.maxSeconds?.let { "${CallLog.Calls.DURATION} <= $it" }
-        ).joinToString(" AND ").ifEmpty { null }
+        } ?: return null
+        return days.first.startMillis() to days.second.plusDays(1).startMillis()
     }
+
+    /** Within the duration filter */
+    fun acceptsDuration(seconds: Long): Boolean =
+        (duration.minSeconds?.let { seconds >= it } ?: true) && (duration.maxSeconds?.let { seconds <= it } ?: true)
 }
 
 enum class PeriodFilter { ANY, TODAY, LAST_7_DAYS, LAST_30_DAYS, CUSTOM }
