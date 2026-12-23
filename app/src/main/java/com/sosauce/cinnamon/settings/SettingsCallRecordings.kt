@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -35,10 +38,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -173,6 +178,13 @@ private fun RecordingFiltersBar(
     onShowAdvancedFilter: () -> Unit
 ) {
     val filters = state.filters
+    // Typed into its own state: going through the ViewModel and back took long enough that
+    // the field got an older text while typing, moving the cursor back
+    val queryState = rememberTextFieldState(filters.query)
+    LaunchedEffect(queryState) {
+        snapshotFlow { queryState.text.toString() }
+            .collect { onAction(CallRecordingsAction.SetQuery(it)) }
+    }
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
@@ -181,8 +193,7 @@ private fun RecordingFiltersBar(
             .padding(top = 16.dp)
     ) {
         OutlinedTextField(
-            value = filters.query,
-            onValueChange = { onAction(CallRecordingsAction.SetQuery(it)) },
+            state = queryState,
             placeholder = { Text(stringResource(R.string.search_recordings)) },
             leadingIcon = {
                 Icon(
@@ -191,9 +202,9 @@ private fun RecordingFiltersBar(
                 )
             },
             trailingIcon = {
-                if (filters.query.isNotEmpty()) {
+                if (queryState.text.isNotEmpty()) {
                     IconButton(
-                        onClick = { onAction(CallRecordingsAction.SetQuery("")) },
+                        onClick = { queryState.clearText() },
                         shapes = IconButtonDefaults.shapes()
                     ) {
                         Icon(
@@ -203,7 +214,7 @@ private fun RecordingFiltersBar(
                     }
                 }
             },
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             shape = CircleShape,
             modifier = Modifier.fillMaxWidth()
         )
