@@ -62,6 +62,7 @@ import com.sosauce.cinnamon.features.messaging.presentation.conversation.compone
 import com.sosauce.cinnamon.features.phone.domain.CallPresentation
 import com.sosauce.cinnamon.features.phone.domain.CallType
 import com.sosauce.cinnamon.features.phone.domain.CuteCallLog
+import com.sosauce.cinnamon.settings.components.BlockPrefixDialog
 import com.sosauce.nekobites.animations.AnimatedDrawable
 import com.sosauce.nekobites.animations.AnimatedDrawableFile
 import com.sosauce.nekobites.components.AnimatedSelectedIcon
@@ -100,6 +101,8 @@ fun CallLogItem(
     var showNote by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showBlockDialog by remember { mutableStateOf(false) }
+    var showBlockContactDialog by remember { mutableStateOf(false) }
+    var showBlockPrefixDialog by remember { mutableStateOf(false) }
     val canUseNumber = callLog.presentation == CallPresentation.ALLOWED
     val scale by animateFloatAsState(
         targetValue = if (isSelected) 0.95f else 1f
@@ -201,6 +204,27 @@ fun CallLogItem(
                 )
             }
         }
+        if (canUseNumber) {
+            // A contact is blocked with all of its numbers, like from its details
+            add(
+                MoreOptions(
+                    onClick = {
+                        if (callLog.hasContactAssociated) showBlockContactDialog = true else showBlockDialog = true
+                    },
+                    icon = R.drawable.block,
+                    text = if (callLog.hasContactAssociated) R.string.block_contact else R.string.block_number,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            )
+            add(
+                MoreOptions(
+                    onClick = { showBlockPrefixDialog = true },
+                    icon = R.drawable.dialpad,
+                    text = R.string.block_prefix,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            )
+        }
         if (onPlayRecording != null) {
             add(
                 MoreOptions(
@@ -272,6 +296,33 @@ fun CallLogItem(
                 ) {
                     Text(stringResource(R.string.cancel))
                 }
+            }
+        )
+    }
+
+    if (showBlockContactDialog) {
+        BlockUnblockDialog(
+            displayName = callLog.displayName,
+            isBlocked = false,
+            confirmationText = stringResource(R.string.block_contact_u_sure, callLog.displayName),
+            onDismissRequest = { showBlockContactDialog = false },
+            onConfirm = {
+                showBlockContactDialog = false
+                scope.launch {
+                    val contactId = withContext(Dispatchers.IO) { callLog.number.getContactId(context) }
+                    if (contactId >= 0) onCallLogsAction(CallLogsAction.BlockContact(contactId))
+                }
+            }
+        )
+    }
+
+    if (showBlockPrefixDialog) {
+        BlockPrefixDialog(
+            number = callLog.number,
+            onDismissRequest = { showBlockPrefixDialog = false },
+            onSave = {
+                onCallLogsAction(CallLogsAction.BlockPrefix(it))
+                showBlockPrefixDialog = false
             }
         )
     }
@@ -360,7 +411,7 @@ fun CallLogItem(
             rightAction = swipeAction(swipeRight),
             leftAction = swipeAction(swipeLeft),
             enabled = !isInSelectionMode,
-            isHeld = { showDeleteDialog || showBlockDialog }
+            isHeld = { showDeleteDialog || showBlockDialog || showBlockContactDialog || showBlockPrefixDialog }
         ) {
             CuteListItem(
                 modifier = Modifier

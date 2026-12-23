@@ -533,6 +533,9 @@
     <string name="manage_labels">Manage labels</string>
     <string name="blocked_contacts_numbers">Blocked contacts &amp; numbers</string>
     <string name="call_blocking">Call blocking</string>
+    <string name="block_contact">Block contact</string>
+    <string name="block_number">Block number</string>
+    <string name="block_prefix_length_hint">Choose how many digits to keep: every number starting like this will be blocked.</string>
     <string name="call_blocking_desc">Blocked contacts, numbers, prefixes and countries</string>
     <string name="call_blocking_unavailable">Make Cinnamon the default phone or SMS app to block contacts and numbers</string>
     <string name="blocked_contacts">Blocked contacts</string>

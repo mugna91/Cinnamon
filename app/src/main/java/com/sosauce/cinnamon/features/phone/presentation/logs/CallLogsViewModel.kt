@@ -2,7 +2,9 @@
 
 package com.sosauce.cinnamon.features.phone.presentation.logs
 
+import android.content.ContentUris
 import android.provider.CallLog
+import android.provider.ContactsContract
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
@@ -14,7 +16,9 @@ import androidx.paging.cachedIn
 import androidx.paging.insertSeparators
 import androidx.paging.map
 import com.sosauce.cinnamon.core.datastore.UserPreferences
+import com.sosauce.cinnamon.core.telephony.blocking.BlockRule
 import com.sosauce.cinnamon.core.utils.listPagingConfig
+import com.sosauce.cinnamon.features.contacts.data.repository.ContactsRepository
 import com.sosauce.cinnamon.features.phone.data.model.GroupedCallLog
 import com.sosauce.cinnamon.features.phone.data.recordings.CallRecordingsRepository
 import com.sosauce.cinnamon.features.phone.data.repository.CallLogsPagingSource
@@ -54,7 +58,8 @@ class CallLogsViewModel(
     private val callLogsRepository: CallLogsRepository,
     private val userPreferences: UserPreferences,
     private val callLauncher: CallLauncher,
-    private val callRecordingsRepository: CallRecordingsRepository
+    private val callRecordingsRepository: CallRecordingsRepository,
+    private val contactsRepository: ContactsRepository
 ) : ViewModel() {
 
     // Recordings of calls made by BCR or ShizuCallRecorder, in the folders chosen in the settings
@@ -264,6 +269,15 @@ class CallLogsViewModel(
             }
 
             is CallLogsAction.DismissSimPicker -> _simPicker.update { null }
+            is CallLogsAction.BlockContact -> viewModelScope.launch {
+                contactsRepository.blockContact(
+                    ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, action.contactId)
+                )
+            }
+
+            is CallLogsAction.BlockPrefix -> viewModelScope.launch {
+                userPreferences.saveBlockedPrefix(action.rule)
+            }
         }
     }
 
@@ -323,6 +337,8 @@ sealed interface CallLogsAction {
     data class CallNumber(val number: String, val trigger: CallTrigger = CallTrigger.EXPLICIT) : CallLogsAction
     data class PickSim(val sim: SimChoice) : CallLogsAction
     data object DismissSimPicker : CallLogsAction
+    data class BlockContact(val contactId: Long) : CallLogsAction // every number of the contact
+    data class BlockPrefix(val rule: BlockRule) : CallLogsAction
 }
 
 sealed interface CallLogsEvent {
