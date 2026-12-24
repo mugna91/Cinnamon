@@ -68,6 +68,7 @@ data object PreferencesKeys {
     val SPEED_DIALS = stringSetPreferencesKey("speed_dials")
     val BLOCKED_PREFIXES = stringSetPreferencesKey("blocked_prefixes")
     val CALL_RECORDING_FOLDERS = stringSetPreferencesKey("call_recording_folders")
+    val HIDDEN_CALL_LOG_ENTRIES = stringSetPreferencesKey("hidden_call_log_entries")
     val CONVERSATION_SWIPE_RIGHT = stringPreferencesKey("CONVERSATION_SWIPE_RIGHT")
     val CONVERSATION_SWIPE_LEFT = stringPreferencesKey("CONVERSATION_SWIPE_LEFT")
     val CONTACT_SWIPE_RIGHT = stringPreferencesKey("CONTACT_SWIPE_RIGHT")

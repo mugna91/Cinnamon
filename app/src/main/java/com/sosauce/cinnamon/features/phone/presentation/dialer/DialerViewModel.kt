@@ -19,6 +19,7 @@ import com.sosauce.cinnamon.features.contacts.presentation.toPhoneContactsSelect
 import com.sosauce.cinnamon.features.incall.CallLauncher
 import com.sosauce.cinnamon.features.incall.LaunchCallResult
 import com.sosauce.cinnamon.features.phone.data.repository.CallLogsRepository
+import com.sosauce.cinnamon.features.phone.data.repository.HiddenCallsRepository
 import com.sosauce.cinnamon.features.phone.domain.CallConfirmation
 import com.sosauce.cinnamon.features.phone.domain.CallTrigger
 import com.sosauce.cinnamon.features.phone.domain.SimChoice
@@ -49,7 +50,8 @@ class DialerViewModel(
     private val contactsRepository: ContactsRepository,
     private val userPreferences: UserPreferences,
     private val callLauncher: CallLauncher,
-    private val callLogsRepository: CallLogsRepository
+    private val callLogsRepository: CallLogsRepository,
+    private val hiddenCallsRepository: HiddenCallsRepository
 ) : ViewModel() {
 
     val textFieldState = TextFieldState(prefilledNumber)
@@ -101,11 +103,13 @@ class DialerViewModel(
     /**
      * Shown while nothing is typed, refreshed when calls are made or received
      */
-    private val suggestions: Flow<List<CuteContact>> = callLogsRepository
-        .observeCallLogChanges()
-        .onStart { emit(false) }
-        .mapLatest {
-            val ids = callLogsRepository.getSuggestedContactIds()
+    private val suggestions: Flow<List<CuteContact>> = combine(
+        callLogsRepository.observeCallLogChanges().onStart { emit(false) },
+        hiddenCallsRepository.hiddenNumbers
+    ) { _, hiddenNumbers -> hiddenNumbers }
+        .mapLatest { hiddenNumbers ->
+            // Calls hidden from the call log don't suggest anyone either
+            val ids = callLogsRepository.getSuggestedContactIds(hiddenNumbers = hiddenNumbers)
             if (ids.isEmpty()) return@mapLatest emptyList()
 
             val contacts = contactsRepository.getContactsPage(

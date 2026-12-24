@@ -21,6 +21,7 @@ import com.sosauce.cinnamon.core.datastore.PreferencesKeys.APP_LOCK_USE_BIOMETRI
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.ARCHIVED_CONVOS
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.BLOCKED_PREFIXES
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.CALL_RECORDING_FOLDERS
+import com.sosauce.cinnamon.core.datastore.PreferencesKeys.HIDDEN_CALL_LOG_ENTRIES
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.DEFAULT_MESSAGES_SIM
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.DEFAULT_PHONE_HANDLE_ID
 import com.sosauce.cinnamon.core.datastore.PreferencesKeys.ENABLE_DELIVERY_REPORTS
@@ -193,6 +194,23 @@ class UserPreferences(
             preferences[BLOCKED_PREFIXES] = preferences[BLOCKED_PREFIXES].orEmpty().copyMutate {
                 removeAll { BlockRule.decode(it)?.prefix == prefix }
             }
+        }
+    }
+
+    /** Numbers and contacts whose calls the call log hides, see HiddenCallsRepository */
+    val hiddenCallLogEntries: Flow<Set<String>> = context.dataStore.data.map { preferences ->
+        preferences[HIDDEN_CALL_LOG_ENTRIES].orEmpty()
+    }
+
+    suspend fun addHiddenCallLogEntry(entry: String) {
+        context.dataStore.edit { preferences ->
+            preferences[HIDDEN_CALL_LOG_ENTRIES] = preferences[HIDDEN_CALL_LOG_ENTRIES].orEmpty() + entry
+        }
+    }
+
+    suspend fun removeHiddenCallLogEntry(entry: String) {
+        context.dataStore.edit { preferences ->
+            preferences[HIDDEN_CALL_LOG_ENTRIES] = preferences[HIDDEN_CALL_LOG_ENTRIES].orEmpty() - entry
         }
     }
 

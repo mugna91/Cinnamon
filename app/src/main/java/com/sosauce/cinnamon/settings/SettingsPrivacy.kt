@@ -26,6 +26,7 @@ import com.sosauce.cinnamon.core.applock.PinCreation
 import com.sosauce.cinnamon.core.applock.PinVerification
 import com.sosauce.cinnamon.core.applock.canUseBiometrics
 import com.sosauce.cinnamon.core.ui.components.buttons.CuteNavigationButtonSurface
+import com.sosauce.cinnamon.settings.components.HiddenCallsSettings
 import com.sosauce.nekobites.components.settings.SelectableTile
 import com.sosauce.nekobites.components.settings.SettingsClickable
 import com.sosauce.nekobites.components.settings.SettingsGroup
@@ -104,6 +105,8 @@ private fun SettingsPrivacyContent(
             }
         }
     }
+
+    HiddenCallsSettings()
 
     when (val flow = state.flow) {
         AppLockFlow.CreatePin, AppLockFlow.ChangePin -> FullScreenPinDialog(

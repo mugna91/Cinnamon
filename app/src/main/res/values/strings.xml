@@ -534,6 +534,15 @@
     <string name="blocked_contacts_numbers">Blocked contacts &amp; numbers</string>
     <string name="call_blocking">Call blocking</string>
     <string name="block_contact">Block contact</string>
+    <string name="hidden_calls">Calls hidden from the call log</string>
+    <string name="no_hidden_calls">No hidden numbers or contacts</string>
+    <string name="hide_a_contact">Hide a contact</string>
+    <string name="hide_a_number">Hide a number</string>
+    <string name="hide">Hide</string>
+    <string name="hidden_calls_note">The calls with these numbers and contacts don\'t show in the call log or the suggestions. Nothing is deleted: showing them again brings every call back.</string>
+    <string name="show_hidden_calls">Show the calls again?</string>
+    <string name="show_hidden_calls_desc">The calls with %1$s will show in the call log again.</string>
+    <string name="show_again">Show</string>
     <string name="block_number">Block number</string>
     <string name="block_prefix_length_hint">Choose how many digits to keep: every number starting like this will be blocked.</string>
     <string name="call_blocking_desc">Blocked contacts, numbers, prefixes and countries</string>

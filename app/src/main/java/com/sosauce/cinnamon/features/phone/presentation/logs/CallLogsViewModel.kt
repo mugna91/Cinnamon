@@ -25,6 +25,7 @@ import com.sosauce.cinnamon.features.phone.data.repository.CallLogsPagingSource
 import com.sosauce.cinnamon.features.phone.data.repository.CallLogsRepository
 import com.sosauce.cinnamon.features.incall.CallLauncher
 import com.sosauce.cinnamon.features.incall.LaunchCallResult
+import com.sosauce.cinnamon.features.phone.data.repository.HiddenCallsRepository
 import com.sosauce.cinnamon.features.phone.domain.CuteCallLog
 import com.sosauce.cinnamon.features.phone.domain.CallConfirmation
 import com.sosauce.cinnamon.features.phone.domain.CallTrigger
@@ -59,7 +60,8 @@ class CallLogsViewModel(
     private val userPreferences: UserPreferences,
     private val callLauncher: CallLauncher,
     private val callRecordingsRepository: CallRecordingsRepository,
-    private val contactsRepository: ContactsRepository
+    private val contactsRepository: ContactsRepository,
+    private val hiddenCallsRepository: HiddenCallsRepository
 ) : ViewModel() {
 
     // Recordings of calls made by BCR or ShizuCallRecorder, in the folders chosen in the settings
@@ -125,17 +127,31 @@ class CallLogsViewModel(
             }
         }
 
+    /**
+     * Ids of the calls with the numbers and contacts hidden in the privacy settings
+     */
+    private val hiddenCallIds: Flow<Set<Long>> = hiddenCallsRepository.hiddenNumbers
+        .flatMapLatest { numbers ->
+            if (numbers.isEmpty()) {
+                flowOf(emptySet())
+            } else {
+                callLogChanges.mapLatest { callLogsRepository.callLogIdsOf(numbers) }
+            }
+        }
+
     private val selection: Flow<String?> = combine(
         searchResults,
         filter,
         advancedFilter,
-        advancedNameResults
-    ) { results, filter, advanced, advancedResults ->
+        advancedNameResults,
+        hiddenCallIds
+    ) { results, filter, advanced, advancedResults, hidden ->
         listOfNotNull(
             filter.toSelection(),
             results?.toIdSelection(),
             advanced.toSelection(),
-            advancedResults?.toIdSelection()
+            advancedResults?.toIdSelection(),
+            hidden.takeIf { it.isNotEmpty() }?.let { "${CallLog.Calls._ID} NOT IN (${it.joinToString(",")})" }
         ).joinToString(" AND ").ifEmpty { null }
     }.distinctUntilChanged()
 

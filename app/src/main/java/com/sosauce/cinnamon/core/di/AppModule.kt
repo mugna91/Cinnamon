@@ -55,6 +55,7 @@ import com.sosauce.cinnamon.features.phone.data.local.callLogs.CallLogDetailsDao
 import com.sosauce.cinnamon.features.phone.data.local.callLogs.MIGRATION_1_2_CALL_LOGS
 import com.sosauce.cinnamon.features.phone.data.recordings.CallRecordingsRepository
 import com.sosauce.cinnamon.features.phone.data.repository.CallLogsRepository
+import com.sosauce.cinnamon.features.phone.data.repository.HiddenCallsRepository
 import com.sosauce.cinnamon.features.phone.data.repository.VoicemailsRepository
 import com.sosauce.cinnamon.features.incall.presentation.CallingViewModel
 import com.sosauce.cinnamon.features.phone.presentation.dialer.DialerViewModel
@@ -65,6 +66,7 @@ import com.sosauce.cinnamon.settings.BackupViewModel
 import com.sosauce.cinnamon.settings.BlockedViewModel
 import com.sosauce.cinnamon.settings.CallRecordingsViewModel
 import com.sosauce.cinnamon.settings.ContactLabelsViewModel
+import com.sosauce.cinnamon.settings.HiddenCallsViewModel
 import com.sosauce.cinnamon.settings.SimsViewModel
 import com.sosauce.cinnamon.settings.SpeedDialViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -152,6 +154,7 @@ val appModule = module {
     singleOf(::ConversationsRepository)
     singleOf(::CallLogsRepository)
     singleOf(::CallRecordingsRepository)
+    singleOf(::HiddenCallsRepository)
     singleOf(::VoicemailsRepository)
     singleOf(::SimsRepository)
     singleOf(::MediaManager)
@@ -178,6 +181,7 @@ val appModule = module {
     viewModelOf(::ContactLabelsViewModel)
     viewModelOf(::BlockedViewModel)
     viewModelOf(::CallRecordingsViewModel)
+    viewModelOf(::HiddenCallsViewModel)
     viewModelOf(::StartConversationViewModel)
     viewModelOf(::EditContactViewModel)
     viewModelOf(::SimsViewModel)
