@@ -237,7 +237,7 @@ fun SharedTransitionScope.ContactsScreen(
                             SelectOverlayItem(
                                 modifier = Modifier.animateItem(),
                                 enabled = !sweetSelectState.isInSelectionMode,
-                                actions = contactSelectActions(contact, onHandleContactsAction),
+                                actions = contactSelectActions(contact, onHandleContactsAction, onNavigate),
                                 onSelect = { sweetSelectState.toggle(contact) }
                             ) { showOverlay ->
                                 FavoriteContact(
@@ -262,7 +262,7 @@ fun SharedTransitionScope.ContactsScreen(
                         SelectOverlayItem(
                             modifier = Modifier.animateItem(),
                             enabled = !sweetSelectState.isInSelectionMode,
-                            actions = contactSelectActions(contact, onHandleContactsAction),
+                            actions = contactSelectActions(contact, onHandleContactsAction, onNavigate),
                             onSelect = { sweetSelectState.toggle(contact) }
                         ) { showOverlay ->
                             ContactSwipeBox(
@@ -298,8 +298,14 @@ fun SharedTransitionScope.ContactsScreen(
 @Composable
 private fun contactSelectActions(
     contact: CuteContact,
-    onHandleContactsAction: (ContactsAction) -> Unit
+    onHandleContactsAction: (ContactsAction) -> Unit,
+    onNavigate: (Screen) -> Unit
 ): List<SelectOverlayAction> = listOf(
+    SelectOverlayAction(
+        label = stringResource(R.string.view_contact),
+        icon = R.drawable.contact,
+        onClick = { onNavigate(Screen.ContactDetails(contact.id)) }
+    ),
     SelectOverlayAction(
         label = stringResource(if (contact.isFavorite) R.string.remove_favorite else R.string.add_favorite),
         icon = R.drawable.favorite,
