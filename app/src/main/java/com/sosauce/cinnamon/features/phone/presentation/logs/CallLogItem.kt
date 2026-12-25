@@ -237,6 +237,15 @@ fun CallLogItem(
                 )
             )
         }
+        if (numberOfAppearance > 1 && onShowGroupedCalls != null) {
+            add(
+                MoreOptions(
+                    onClick = onShowGroupedCalls,
+                    icon = R.drawable.call_log,
+                    text = R.string.show_grouped_calls
+                )
+            )
+        }
         if (canUseNumber) {
             // A contact is blocked with all of its numbers, like from its details
             add(
@@ -264,15 +273,6 @@ fun CallLogItem(
                     onClick = { showNote = true },
                     icon = R.drawable.note,
                     text = R.string.view_note
-                )
-            )
-        }
-        if (numberOfAppearance > 1 && onShowGroupedCalls != null) {
-            add(
-                MoreOptions(
-                    onClick = onShowGroupedCalls,
-                    icon = R.drawable.call_log,
-                    text = R.string.show_grouped_calls
                 )
             )
         }
