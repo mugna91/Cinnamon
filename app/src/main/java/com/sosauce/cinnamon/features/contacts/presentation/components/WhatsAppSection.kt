@@ -6,6 +6,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -42,8 +45,12 @@ import com.sosauce.cinnamon.core.utils.beautifyNumber
 @Composable
 fun WhatsAppSection(numbers: List<WhatsAppNumber>) {
     val context = LocalContext.current
+    val green = whatsAppGreen()
     Column {
-        HeaderText(stringResource(R.string.whatsapp))
+        HeaderText(
+            text = stringResource(R.string.whatsapp),
+            color = green
+        )
         numbers.forEachIndexed { index, whatsAppNumber ->
             CuteListItem(
                 onClick = { context.openWhatsApp(whatsAppNumber, WhatsAppAction.MESSAGE) },
@@ -53,7 +60,7 @@ fun WhatsAppSection(numbers: List<WhatsAppNumber>) {
                     Icon(
                         painter = painterResource(R.drawable.message_rounded),
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = green,
                         modifier = Modifier.padding(start = 10.dp)
                     )
                 },
@@ -85,12 +92,21 @@ private fun WhatsAppActions(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    Row(modifier = modifier) {
+    val green = whatsAppGreen()
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier
+    ) {
         WHATSAPP_ACTIONS.forEach { (action, icon, label) ->
             if (action in whatsAppNumber.dataIds) {
+                // The app's tonal buttons, in WhatsApp's green so it's clear they open it
                 FilledTonalIconButton(
                     onClick = { context.openWhatsApp(whatsAppNumber, action) },
                     shapes = IconButtonDefaults.shapes(),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = green.copy(alpha = 0.16f),
+                        contentColor = green
+                    ),
                     modifier = Modifier.size(40.dp)
                 ) {
                     Icon(
@@ -114,8 +130,16 @@ fun WhatsAppDialog(
     onDismissRequest: () -> Unit
 ) {
     val context = LocalContext.current
+    val green = whatsAppGreen()
     AlertDialog(
         onDismissRequest = onDismissRequest,
+        icon = {
+            Icon(
+                painter = painterResource(R.drawable.message_rounded),
+                contentDescription = null,
+                tint = green
+            )
+        },
         title = { Text(stringResource(R.string.whatsapp_with, name)) },
         text = {
             Column {
@@ -143,7 +167,7 @@ fun WhatsAppDialog(
                                 Icon(
                                     painter = painterResource(icon),
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = green
                                 )
                                 Text(
                                     text = stringResource(label),
@@ -167,6 +191,16 @@ fun WhatsAppDialog(
         }
     )
 }
+
+/**
+ * WhatsApp's green whatever the theme, darker on light backgrounds to stay readable
+ */
+@Composable
+fun whatsAppGreen(): Color =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) WHATSAPP_GREEN_DARK_THEME else WHATSAPP_GREEN_LIGHT_THEME
+
+private val WHATSAPP_GREEN_DARK_THEME = Color(0xFF25D366)
+private val WHATSAPP_GREEN_LIGHT_THEME = Color(0xFF1A9E4B)
 
 @Composable
 private fun WhatsAppNumber.appName(): String =

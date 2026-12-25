@@ -62,6 +62,7 @@ import com.sosauce.cinnamon.core.utils.blockNumbers
 import com.sosauce.cinnamon.core.utils.getContactId
 import com.sosauce.cinnamon.core.utils.getThreadIdOrCreate
 import com.sosauce.cinnamon.features.contacts.presentation.components.WhatsAppDialog
+import com.sosauce.cinnamon.features.contacts.presentation.components.whatsAppGreen
 import com.sosauce.cinnamon.features.messaging.presentation.conversation.components.bottombar.MoreOptions
 import com.sosauce.cinnamon.features.phone.domain.CallPresentation
 import com.sosauce.cinnamon.features.phone.domain.CallType
@@ -108,6 +109,7 @@ fun CallLogItem(
     var showBlockContactDialog by remember { mutableStateOf(false) }
     var showBlockPrefixDialog by remember { mutableStateOf(false) }
     var showWhatsApp by remember { mutableStateOf(false) }
+    val whatsAppGreen = whatsAppGreen()
     // The contact's numbers on WhatsApp, for its message and calls
     val whatsAppNumbers by produceState(emptyList<WhatsAppNumber>(), callLog.number, callLog.hasContactAssociated) {
         if (callLog.hasContactAssociated && callLog.number.isNotBlank()) {
@@ -220,7 +222,8 @@ fun CallLogItem(
                 MoreOptions(
                     onClick = { showWhatsApp = true },
                     icon = R.drawable.message_rounded,
-                    text = R.string.whatsapp
+                    text = R.string.whatsapp,
+                    tint = whatsAppGreen
                 )
             )
         }
