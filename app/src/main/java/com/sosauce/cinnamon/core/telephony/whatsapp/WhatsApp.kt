@@ -13,11 +13,11 @@ import com.sosauce.cinnamon.core.utils.getContactId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-enum class WhatsAppAction { MESSAGE, VOICE_CALL, VIDEO_CALL }
+enum class WhatsAppAction { MESSAGE }
 
 /**
- * A contact's number on WhatsApp (or WhatsApp Business), with the contacts data rows WhatsApp adds
- * for it when it syncs the contacts: opening one starts that action in WhatsApp
+ * A contact's number on WhatsApp (or WhatsApp Business), with the contacts data row WhatsApp adds
+ * for it when it syncs the contacts: opening it opens the chat in WhatsApp
  */
 @Immutable
 data class WhatsAppNumber(
@@ -36,12 +36,8 @@ private const val BUSINESS_PREFIX = "vnd.android.cursor.item/vnd.com.whatsapp.w4
 
 private fun actionOf(mimeType: String): WhatsAppAction? {
     val kind = mimeType.removePrefix(BUSINESS_PREFIX).removePrefix(PREFIX)
-    return when (kind) {
-        "profile" -> WhatsAppAction.MESSAGE
-        "voip.call" -> WhatsAppAction.VOICE_CALL
-        "video.call" -> WhatsAppAction.VIDEO_CALL
-        else -> null
-    }
+    // Only the chat: WhatsApp's call screens crash when opened from another app
+    return if (kind == "profile") WhatsAppAction.MESSAGE else null
 }
 
 /**
@@ -110,8 +106,7 @@ fun Context.openWhatsApp(whatsAppNumber: WhatsAppNumber, action: WhatsAppAction)
     val row = whatsAppNumber.dataIds[action] ?: return false
     val intent = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, row.id), row.mimeType)
-        // Straight to the right app: WhatsApp's call screens crash when reached any other way
-        // (resolved by type, or in a new task)
+        // Straight to the right app
         setPackage(if (whatsAppNumber.isBusiness) WHATSAPP_BUSINESS_PACKAGE else WHATSAPP_PACKAGE)
         if (this@openWhatsApp !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }

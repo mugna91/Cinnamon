@@ -536,10 +536,6 @@
     <string name="block_contact">Block contact</string>
     <string name="whatsapp">WhatsApp</string>
     <string name="whatsapp_business">WhatsApp Business</string>
-    <string name="whatsapp_with">WhatsApp with %1$s</string>
-    <string name="whatsapp_message">Message</string>
-    <string name="whatsapp_voice_call">Voice call</string>
-    <string name="whatsapp_video_call">Video call</string>
     <string name="hidden_calls">Calls hidden from the call log</string>
     <string name="no_hidden_calls">No hidden numbers or contacts</string>
     <string name="hide_a_contact">Hide a contact</string>

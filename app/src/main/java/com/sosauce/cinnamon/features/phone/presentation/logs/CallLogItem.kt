@@ -48,7 +48,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.sosauce.cinnamon.R
 import com.sosauce.cinnamon.app.navigation.Screen
+import com.sosauce.cinnamon.core.telephony.whatsapp.WhatsAppAction
 import com.sosauce.cinnamon.core.telephony.whatsapp.WhatsAppNumber
+import com.sosauce.cinnamon.core.telephony.whatsapp.openWhatsApp
 import com.sosauce.cinnamon.core.telephony.whatsapp.whatsAppNumbersFor
 import com.sosauce.cinnamon.core.ui.components.DefaultContactIcon
 import com.sosauce.cinnamon.core.ui.components.dialogs.BlockUnblockDialog
@@ -61,7 +63,6 @@ import com.sosauce.cinnamon.core.utils.SwipeAction
 import com.sosauce.cinnamon.core.utils.blockNumbers
 import com.sosauce.cinnamon.core.utils.getContactId
 import com.sosauce.cinnamon.core.utils.getThreadIdOrCreate
-import com.sosauce.cinnamon.features.contacts.presentation.components.WhatsAppDialog
 import com.sosauce.cinnamon.features.contacts.presentation.components.whatsAppGreen
 import com.sosauce.cinnamon.features.messaging.presentation.conversation.components.bottombar.MoreOptions
 import com.sosauce.cinnamon.features.phone.domain.CallPresentation
@@ -108,7 +109,6 @@ fun CallLogItem(
     var showBlockDialog by remember { mutableStateOf(false) }
     var showBlockContactDialog by remember { mutableStateOf(false) }
     var showBlockPrefixDialog by remember { mutableStateOf(false) }
-    var showWhatsApp by remember { mutableStateOf(false) }
     val whatsAppGreen = whatsAppGreen()
     // The contact's numbers on WhatsApp, for its message and calls
     val whatsAppNumbers by produceState(emptyList<WhatsAppNumber>(), callLog.number, callLog.hasContactAssociated) {
@@ -220,7 +220,8 @@ fun CallLogItem(
         if (whatsAppNumbers.isNotEmpty()) {
             add(
                 MoreOptions(
-                    onClick = { showWhatsApp = true },
+                    // The chat on this call's number, its first one
+                    onClick = { context.openWhatsApp(whatsAppNumbers.first(), WhatsAppAction.MESSAGE) },
                     icon = R.drawable.message_rounded,
                     text = R.string.whatsapp,
                     tint = whatsAppGreen
@@ -336,14 +337,6 @@ fun CallLogItem(
                     if (contactId >= 0) onCallLogsAction(CallLogsAction.BlockContact(contactId))
                 }
             }
-        )
-    }
-
-    if (showWhatsApp) {
-        WhatsAppDialog(
-            name = callLog.displayName,
-            numbers = whatsAppNumbers,
-            onDismissRequest = { showWhatsApp = false }
         )
     }
 
