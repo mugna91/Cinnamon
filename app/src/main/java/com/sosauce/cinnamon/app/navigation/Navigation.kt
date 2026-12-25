@@ -283,6 +283,7 @@ fun Nav(
                         }
 
                         val recordings by viewModel.recordings.collectAsStateWithLifecycle()
+                        val whatsAppNumbers by viewModel.whatsAppNumbers.collectAsStateWithLifecycle()
                         // For the recordings made since the screen was last shown
                         LifecycleResumeEffect(viewModel) {
                             viewModel.refreshRecordings()
@@ -294,7 +295,8 @@ fun Nav(
                             onNavigateBack = backStack::navigateBack,
                             onNavigate = backStack::navigate,
                             onHandleContactDetailsAction = viewModel::handleContactDetailsAction,
-                            recordings = recordings
+                            recordings = recordings,
+                            whatsAppNumbers = whatsAppNumbers
                         )
                     }
                     entry<Screen.Calls>(metadata = ::tabMetadata) {

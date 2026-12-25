@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -47,6 +48,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.sosauce.cinnamon.R
 import com.sosauce.cinnamon.app.navigation.Screen
+import com.sosauce.cinnamon.core.telephony.whatsapp.WhatsAppNumber
+import com.sosauce.cinnamon.core.telephony.whatsapp.whatsAppNumbersFor
 import com.sosauce.cinnamon.core.ui.components.DefaultContactIcon
 import com.sosauce.cinnamon.core.ui.components.dialogs.BlockUnblockDialog
 import com.sosauce.cinnamon.core.ui.components.items.CuteListItem
@@ -58,6 +61,7 @@ import com.sosauce.cinnamon.core.utils.SwipeAction
 import com.sosauce.cinnamon.core.utils.blockNumbers
 import com.sosauce.cinnamon.core.utils.getContactId
 import com.sosauce.cinnamon.core.utils.getThreadIdOrCreate
+import com.sosauce.cinnamon.features.contacts.presentation.components.WhatsAppDialog
 import com.sosauce.cinnamon.features.messaging.presentation.conversation.components.bottombar.MoreOptions
 import com.sosauce.cinnamon.features.phone.domain.CallPresentation
 import com.sosauce.cinnamon.features.phone.domain.CallType
@@ -103,6 +107,13 @@ fun CallLogItem(
     var showBlockDialog by remember { mutableStateOf(false) }
     var showBlockContactDialog by remember { mutableStateOf(false) }
     var showBlockPrefixDialog by remember { mutableStateOf(false) }
+    var showWhatsApp by remember { mutableStateOf(false) }
+    // The contact's numbers on WhatsApp, for its message and calls
+    val whatsAppNumbers by produceState(emptyList<WhatsAppNumber>(), callLog.number, callLog.hasContactAssociated) {
+        if (callLog.hasContactAssociated && callLog.number.isNotBlank()) {
+            value = context.whatsAppNumbersFor(callLog.number)
+        }
+    }
     val canUseNumber = callLog.presentation == CallPresentation.ALLOWED
     val scale by animateFloatAsState(
         targetValue = if (isSelected) 0.95f else 1f
@@ -203,6 +214,15 @@ fun CallLogItem(
                     )
                 )
             }
+        }
+        if (whatsAppNumbers.isNotEmpty()) {
+            add(
+                MoreOptions(
+                    onClick = { showWhatsApp = true },
+                    icon = R.drawable.message_rounded,
+                    text = R.string.whatsapp
+                )
+            )
         }
         if (onPlayRecording != null) {
             add(
@@ -313,6 +333,14 @@ fun CallLogItem(
                     if (contactId >= 0) onCallLogsAction(CallLogsAction.BlockContact(contactId))
                 }
             }
+        )
+    }
+
+    if (showWhatsApp) {
+        WhatsAppDialog(
+            name = callLog.displayName,
+            numbers = whatsAppNumbers,
+            onDismissRequest = { showWhatsApp = false }
         )
     }
 

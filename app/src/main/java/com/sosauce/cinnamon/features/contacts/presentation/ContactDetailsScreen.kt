@@ -80,6 +80,7 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.skydoves.cloudy.cloudy
 import com.sosauce.cinnamon.R
 import com.sosauce.cinnamon.app.navigation.Screen
+import com.sosauce.cinnamon.core.telephony.whatsapp.WhatsAppNumber
 import com.sosauce.cinnamon.core.ui.components.DefaultContactIcon
 import com.sosauce.cinnamon.core.ui.components.buttons.CuteNavigationButtonSurface
 import com.sosauce.cinnamon.core.ui.components.dialogs.BlockUnblockDialog
@@ -90,6 +91,7 @@ import com.sosauce.cinnamon.core.utils.SharedTransitionKeys
 import com.sosauce.cinnamon.core.utils.beautifyNumber
 import com.sosauce.cinnamon.features.contacts.presentation.components.ContactActionsRow
 import com.sosauce.cinnamon.features.contacts.presentation.components.ContactInfos
+import com.sosauce.cinnamon.features.contacts.presentation.components.WhatsAppSection
 import com.sosauce.cinnamon.features.contacts.presentation.components.dialogs.AccountPickerDialog
 import com.sosauce.cinnamon.features.contacts.presentation.components.dialogs.DeleteContactDialog
 import com.sosauce.cinnamon.features.phone.data.recordings.CallRecording
@@ -104,7 +106,8 @@ fun SharedTransitionScope.ContactDetailsScreen(
     onNavigateBack: () -> Unit,
     onNavigate: (Screen) -> Unit,
     onHandleContactDetailsAction: (ContactDetailsAction) -> Unit,
-    recordings: List<CallRecording> = emptyList()
+    recordings: List<CallRecording> = emptyList(),
+    whatsAppNumbers: List<WhatsAppNumber> = emptyList()
 ) {
 
     var playingRecording by remember { mutableStateOf<CallRecording?>(null) }
@@ -372,6 +375,10 @@ fun SharedTransitionScope.ContactDetailsScreen(
                                 onHandleContactDetailsAction = onHandleContactDetailsAction,
                                 onNavigate = onNavigate
                             )
+                            if (whatsAppNumbers.isNotEmpty()) {
+                                Spacer(Modifier.height(16.dp))
+                                WhatsAppSection(numbers = whatsAppNumbers)
+                            }
                             if (recordings.isNotEmpty()) {
                                 Spacer(Modifier.height(16.dp))
                                 ContactRecordings(
