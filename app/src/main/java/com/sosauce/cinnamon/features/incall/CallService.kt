@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.OutcomeReceiver
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.CallLog
 import android.telecom.Call
 import android.telecom.CallAudioState
@@ -58,6 +59,11 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
 
     // Call whose UI should be launched once its first notification is posted
     private var launchUiFor: String? = null
+
+    // A call answered from the heads-up notification keeps it on screen a few seconds,
+    // to open the call screen or use its buttons right away
+    private var headsUpUntil = 0L
+    private var headsUpJob: Job? = null
 
     // A14+, needed to switch to one of them
     private var callEndpoints: List<CallEndpoint> = emptyList()
@@ -173,6 +179,9 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
     private fun tearDown() {
         notificationJob?.cancel()
         notificationJob = null
+        headsUpJob?.cancel()
+        headsUpJob = null
+        headsUpUntil = 0L
         notifiedKey = null
         launchUiFor = null
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -206,12 +215,30 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
             CallState.ACTIVE, CallState.HOLDING -> NotificationType.ONGOING
             else -> return
         }
+        val previous = notifiedKey
+        val answered = type == NotificationType.ONGOING &&
+                previous?.type == NotificationType.INCOMING && previous.callId == primary.id
+        // Locked, the call screen opens anyway
+        if (answered && !isLockedOrScreenOff()) {
+            headsUpUntil = SystemClock.elapsedRealtime() + ANSWERED_HEADS_UP_MILLIS
+            headsUpJob?.cancel()
+            headsUpJob = scope.launch {
+                delay(ANSWERED_HEADS_UP_MILLIS)
+                headsUpUntil = 0L
+                // Posted again silently, which takes it off the screen
+                val state = inCallRepository.inCallState.value
+                if (state is InCallState.Active) postNotificationFor(state.primaryCall, inCallRepository.callAudio.value)
+            }
+        }
+        val keepHeadsUp = type == NotificationType.ONGOING && SystemClock.elapsedRealtime() < headsUpUntil
+
         val key = NotificationKey(
             callId = primary.id,
             type = type,
             // Only matters for the speaker/mute buttons of outgoing/ongoing calls
             onSpeaker = type != NotificationType.INCOMING && audio.currentRoute.type == CallAudioState.ROUTE_SPEAKER,
-            muted = type != NotificationType.INCOMING && audio.isMuted
+            muted = type != NotificationType.INCOMING && audio.isMuted,
+            headsUp = keepHeadsUp
         )
         if (key == notifiedKey) return
         val details = inCallRepository.callFor(primary.id)?.details ?: return
@@ -229,7 +256,11 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
             val notification = when (type) {
                 NotificationType.INCOMING -> callNotificationManager.createIncomingNotification(details, useFullScreen)
                 NotificationType.OUTGOING -> callNotificationManager.createOutgoingNotification(details, audio)
-                NotificationType.ONGOING -> callNotificationManager.createOngoingNotification(details, audio)
+                NotificationType.ONGOING -> callNotificationManager.createOngoingNotification(
+                    details,
+                    audio,
+                    keepHeadsUp = keepHeadsUp
+                )
             }
             ensureActive()
             // Notification first, to ensure foreground priority on Android 10+ before launching the UI
@@ -345,9 +376,13 @@ class CallService : InCallService(), KoinComponent, CallAudioController {
         val callId: String,
         val type: NotificationType,
         val onSpeaker: Boolean,
-        val muted: Boolean
+        val muted: Boolean,
+        val headsUp: Boolean = false
     )
 }
+
+// How long the notification of a call answered from it stays on screen
+private const val ANSWERED_HEADS_UP_MILLIS = 3_000L
 
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 private fun CallEndpoint.toAudioRoute(): AudioRoute = AudioRoute(

@@ -134,9 +134,14 @@ class CallNotificationManager(
     }
 
     @SuppressLint("MissingPermission")
+    /**
+     * @param keepHeadsUp right after answering from the heads-up notification: posted without
+     * being silent, which keeps it on screen (and only alerting once, so it doesn't pop up again)
+     */
     suspend fun createOngoingNotification(
         callDetails: Call.Details,
-        audio: CallAudio
+        audio: CallAudio,
+        keepHeadsUp: Boolean = false
     ): Notification {
 
 
@@ -148,13 +153,17 @@ class CallNotificationManager(
             .setOngoing(true)
             .setRequestPromotedOngoing(true)
             .setContentIntent(pendingIntent)
-            .setSilent(true)
             .setUsesChronometer(true)
             .apply {
                 // Keep the chronometer right when re-posted (call waiting swap, other call ended…)
                 if (callDetails.connectTimeMillis > 0) setWhen(callDetails.connectTimeMillis)
+                if (keepHeadsUp) {
+                    setOnlyAlertOnce(true)
+                } else {
+                    setSilent(true)
+                    setFullScreenIntent(pendingIntent, true)
+                }
             }
-            .setFullScreenIntent(pendingIntent, true)
             .setStyle(
                 NotificationCompat.CallStyle.forOngoingCall(
                     person,
