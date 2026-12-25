@@ -13,6 +13,7 @@ import androidx.annotation.StringRes
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,6 +48,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -119,6 +122,17 @@ fun SharedTransitionScope.ContactDetailsScreen(
         )
     }
     var showBlockDialog by remember { mutableStateOf(false) }
+    var showSimulateCall by remember { mutableStateOf(false) }
+    if (showSimulateCall) {
+        SimulateCallDialog(
+            name = state.contact.displayName,
+            onPick = { delaySeconds ->
+                showSimulateCall = false
+                onHandleContactDetailsAction(ContactDetailsAction.SimulateCall(delaySeconds))
+            },
+            onDismissRequest = { showSimulateCall = false }
+        )
+    }
     var blockEmailsToo by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     var playFavoriteAnimation by remember { mutableStateOf(false) }
@@ -391,13 +405,13 @@ fun SharedTransitionScope.ContactDetailsScreen(
                                 ContactSettingItem(
                                     icon = R.drawable.share,
                                     text = R.string.share_contact,
-                                    shape = CuteListItemDefaults.getItemShape(0, 5),
+                                    shape = CuteListItemDefaults.getItemShape(0, 6),
                                     onClick = { onHandleContactDetailsAction(ContactDetailsAction.ShareContact) }
                                 )
                                 ContactSettingItem(
                                     icon = R.drawable.add_to_home_screen,
                                     text = R.string.add_to_home_screen,
-                                    shape = CuteListItemDefaults.getItemShape(1, 5),
+                                    shape = CuteListItemDefaults.getItemShape(1, 6),
                                     onClick = {
                                         scope.launch {
                                             val pinned = pinContactShortcut(
@@ -414,13 +428,19 @@ fun SharedTransitionScope.ContactDetailsScreen(
                                     }
                                 )
                                 val haptics = LocalHapticFeedback.current
+                                ContactSettingItem(
+                                    icon = R.drawable.call,
+                                    text = R.string.simulate_call,
+                                    shape = CuteListItemDefaults.getItemShape(2, 6),
+                                    onClick = { showSimulateCall = true }
+                                )
                                 CuteListItem(
                                     onClick = {
                                         onHandleContactDetailsAction(
                                             ContactDetailsAction.SetSendToVoicemail(!state.details.sendToVoicemail)
                                         )
                                     },
-                                    shape = CuteListItemDefaults.getItemShape(2, 5),
+                                    shape = CuteListItemDefaults.getItemShape(3, 6),
                                     backgroundColor = MaterialTheme.colorScheme.surfaceContainer,
                                     leadingContent = {
                                         Icon(
@@ -447,14 +467,14 @@ fun SharedTransitionScope.ContactDetailsScreen(
                                 ContactSettingItem(
                                     icon = R.drawable.block,
                                     text = R.string.block,
-                                    shape = CuteListItemDefaults.getItemShape(3, 5),
+                                    shape = CuteListItemDefaults.getItemShape(4, 6),
                                     tint = MaterialTheme.colorScheme.error,
                                     onClick = { showBlockDialog = true }
                                 )
                                 ContactSettingItem(
                                     icon = R.drawable.delete,
                                     text = R.string.delete,
-                                    shape = CuteListItemDefaults.getItemShape(4, 5),
+                                    shape = CuteListItemDefaults.getItemShape(5, 6),
                                     tint = MaterialTheme.colorScheme.error,
                                     onClick = { showDeleteDialog = true }
                                 )
@@ -591,6 +611,62 @@ private fun ContactRecordings(
 }
 
 private const val RECORDINGS_SHOWN = 3
+
+/**
+ * When the simulated call from the contact rings
+ */
+@Composable
+private fun SimulateCallDialog(
+    name: String,
+    onPick: (delaySeconds: Int) -> Unit,
+    onDismissRequest: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        icon = {
+            Icon(
+                painter = painterResource(R.drawable.call),
+                contentDescription = null
+            )
+        },
+        title = { Text(stringResource(R.string.simulate_call)) },
+        text = {
+            Column {
+                Text(
+                    text = stringResource(R.string.simulate_call_desc, name),
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                SIMULATED_CALL_DELAYS.forEach { (seconds, label) ->
+                    Text(
+                        text = stringResource(label),
+                        style = MaterialTheme.typography.bodyLargeEmphasized,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onPick(seconds) }
+                            .padding(vertical = 12.dp)
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(
+                onClick = onDismissRequest,
+                shapes = ButtonDefaults.shapes()
+            ) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
+}
+
+private val SIMULATED_CALL_DELAYS = listOf(
+    0 to R.string.ring_now,
+    10 to R.string.ring_in_10_seconds,
+    30 to R.string.ring_in_30_seconds,
+    60 to R.string.ring_in_1_minute,
+    300 to R.string.ring_in_5_minutes
+)
 
 @Composable
 private fun ContactSettingItem(

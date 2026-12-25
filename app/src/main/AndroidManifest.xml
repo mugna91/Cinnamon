@@ -170,6 +170,21 @@
             android:turnScreenOn="true"
             android:theme="@style/Theme.CuteConnect" />
 
+        <!-- Simulated incoming calls, see FakeCalls -->
+        <activity
+            android:name=".features.incall.fake.FakeCallActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.fakecall"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@style/Theme.CuteConnect" />
+
+        <receiver
+            android:name=".features.incall.fake.FakeCallReceiver"
+            android:exported="false" />
+
         <service
             android:name=".features.incall.CallService"
             android:exported="true"

@@ -22,6 +22,8 @@ import com.sosauce.cinnamon.features.contacts.data.repository.ContactsRepository
 import com.sosauce.cinnamon.features.contacts.domain.CuteContact
 import com.sosauce.cinnamon.features.contacts.domain.CuteContactDetails
 import com.sosauce.cinnamon.features.contacts.domain.CuteRawContact
+import com.sosauce.cinnamon.features.incall.fake.FakeCaller
+import com.sosauce.cinnamon.features.incall.fake.FakeCalls
 import com.sosauce.cinnamon.features.phone.data.recordings.CallRecordingsRepository
 import com.sosauce.cinnamon.features.phone.domain.CallConfirmation
 import com.sosauce.cinnamon.features.phone.domain.CallTrigger
@@ -169,6 +171,19 @@ class ContactDetailsViewModel(
                 }
             }
 
+            is ContactDetailsAction.SimulateCall -> {
+                val contact = state.value.contact
+                FakeCalls.schedule(
+                    context = application,
+                    caller = FakeCaller(
+                        name = contact.displayName,
+                        number = contact.phoneNumbers.firstOrNull()?.number.orEmpty(),
+                        photo = contact.photo?.toString()
+                    ),
+                    delaySeconds = action.delaySeconds
+                )
+            }
+
             is ContactDetailsAction.ShareContact -> {
                 viewModelScope.launch {
                     val contactUri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId)
@@ -309,6 +324,7 @@ sealed interface ContactDetailsEvent {
 sealed interface ContactDetailsAction {
     data object ToggleFavorite : ContactDetailsAction
     data object ShareContact : ContactDetailsAction
+    data class SimulateCall(val delaySeconds: Int) : ContactDetailsAction // a fake incoming call from the contact
     data object DeleteContact : ContactDetailsAction
     data class BlockContact(val emailsToo: Boolean) : ContactDetailsAction
     data class Unblock(val value: String) : ContactDetailsAction

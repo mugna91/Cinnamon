@@ -534,6 +534,14 @@
     <string name="blocked_contacts_numbers">Blocked contacts &amp; numbers</string>
     <string name="call_blocking">Call blocking</string>
     <string name="block_contact">Block contact</string>
+    <string name="simulate_call">Simulate a call</string>
+    <string name="simulate_call_desc">Your phone will ring as if %1$s were calling, to get you out of a situation. Nothing goes through the phone network or into the call log.</string>
+    <string name="ring_now">Now</string>
+    <string name="ring_in_10_seconds">In 10 seconds</string>
+    <string name="ring_in_30_seconds">In 30 seconds</string>
+    <string name="ring_in_1_minute">In 1 minute</string>
+    <string name="ring_in_5_minutes">In 5 minutes</string>
+    <string name="fake_calls">Simulated calls</string>
     <string name="whatsapp">WhatsApp</string>
     <string name="whatsapp_business">WhatsApp Business</string>
     <string name="hidden_calls">Calls hidden from the call log</string>
