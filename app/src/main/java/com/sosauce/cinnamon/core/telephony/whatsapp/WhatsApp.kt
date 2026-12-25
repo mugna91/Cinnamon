@@ -2,13 +2,13 @@ package com.sosauce.cinnamon.core.telephony.whatsapp
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
-import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import android.provider.ContactsContract
 import android.telephony.PhoneNumberUtils
 import androidx.compose.runtime.Immutable
+import androidx.core.net.toUri
 import com.sosauce.cinnamon.core.utils.getContactId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -103,19 +103,25 @@ private val byNumberCache = object : LinkedHashMap<String, Pair<Long, List<Whats
  * Starts [action] with [whatsAppNumber] in WhatsApp
  */
 fun Context.openWhatsApp(whatsAppNumber: WhatsAppNumber, action: WhatsAppAction): Boolean {
-    val row = whatsAppNumber.dataIds[action] ?: return false
-    val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, row.id), row.mimeType)
-        // Straight to the right app
-        setPackage(if (whatsAppNumber.isBusiness) WHATSAPP_BUSINESS_PACKAGE else WHATSAPP_PACKAGE)
+    if (action !in whatsAppNumber.dataIds) return false
+    // WhatsApp's own click to chat link, which only needs the number: opening the contacts data
+    // row instead made WhatsApp crash for some contacts (it depends on WhatsApp's own state of
+    // that row, e.g. not synced yet)
+    val digits = whatsAppNumber.number.filter(Char::isDigit)
+    val link = "https://api.whatsapp.com/send?phone=$digits".toUri()
+    val app = if (whatsAppNumber.isBusiness) WHATSAPP_BUSINESS_PACKAGE else WHATSAPP_PACKAGE
+    fun intent(withPackage: Boolean) = Intent(Intent.ACTION_VIEW, link).apply {
+        if (withPackage) setPackage(app)
         if (this@openWhatsApp !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
-    return try {
-        startActivity(intent)
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    } catch (_: SecurityException) {
-        false
+    // Straight to the right app, or any that opens the link when it isn't installed by that name
+    for (withPackage in listOf(true, false)) {
+        try {
+            startActivity(intent(withPackage))
+            return true
+        } catch (_: ActivityNotFoundException) {
+        } catch (_: SecurityException) {
+        }
     }
+    return false
 }
