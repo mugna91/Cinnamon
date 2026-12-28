@@ -378,6 +378,9 @@
     <string name="incoming_call_fullscreen">Full-screen incoming calls</string>
     <string name="incoming_call_fullscreen_desc">Show a big full-screen popup when someone calls, instead of a tiny notification</string>
     <string name="swipe_to_respond">Swipe to respond</string>
+    <string name="swipe_to_respond_hint">Drag the phone: right to answer, left to decline</string>
+    <string name="release_to_answer">Release to answer</string>
+    <string name="release_to_decline">Release to decline</string>
     <string name="sim_card">SIM card</string>
     <string name="default_sim">Default SIM</string>
     <string name="default_sim_messages">Default SIM for messaging functions.</string>

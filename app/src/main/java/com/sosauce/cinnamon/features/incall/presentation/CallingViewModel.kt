@@ -110,6 +110,11 @@ class CallingViewModel(
 
             is CallAction.AnswerCall -> activeState?.ringingCall?.let { inCallRepository.answer(it.id) }
             is CallAction.DeclineCall -> activeState?.ringingCall?.let { inCallRepository.reject(it.id) }
+            is CallAction.DeclineWithMessage -> viewModelScope.launch {
+                // The composer opens before the call ends, so the screen doesn't close first
+                _events.send(CallEvents.OpenTextComposer(state.value.number, ""))
+                activeState?.ringingCall?.let { inCallRepository.reject(it.id) }
+            }
             is CallAction.HangUp -> activeState?.let { inCallRepository.disconnect(it.primaryCall.id) }
             is CallAction.StartTone -> {
                 val id = activeState?.primaryCall?.id ?: return
@@ -229,6 +234,7 @@ sealed interface CallAction {
     data class SwitchAudioTarget(val route: AudioRoute) : CallAction
     data object AnswerCall : CallAction
     data object DeclineCall : CallAction
+    data object DeclineWithMessage : CallAction // decline and text the caller
     data object ToggleHold : CallAction
     data object HangUp : CallAction
     data object HoldAndAnswer : CallAction

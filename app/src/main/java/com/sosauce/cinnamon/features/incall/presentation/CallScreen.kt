@@ -2,8 +2,11 @@
 
 package com.sosauce.cinnamon.features.incall.presentation
 
+import android.content.Context
 import android.content.res.Configuration
 import android.net.Uri
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.ContactsContract.PhoneLookup
 import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -56,6 +59,7 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +68,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -87,7 +92,9 @@ import com.sosauce.cinnamon.features.incall.presentation.components.CallBottomBa
 import com.sosauce.cinnamon.features.incall.presentation.components.CallQualityIcons
 import com.sosauce.cinnamon.features.incall.presentation.components.IncomingBottomBar
 import com.sosauce.nekobites.animations.bouncySpec
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -232,6 +239,14 @@ private fun CallerInfo(
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val isRinging = callUiState.callState == CallUiState.RINGING
+    // "Mobile", "Work"… as saved in the contact, shown next to the number
+    val numberType by produceState<String?>(null, callUiState.number, callUiState.displayName) {
+        value = if (callUiState.displayName != null && callUiState.number.isNotBlank()) {
+            withContext(Dispatchers.IO) { context.phoneTypeLabel(callUiState.number) }
+        } else null
+    }
     val transition = rememberInfiniteTransition()
     val spin by transition.animateFloat(
         initialValue = 0f,
@@ -256,107 +271,150 @@ private fun CallerInfo(
                 modifier = Modifier.padding(bottom = 16.dp)
             )
         }
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.size(avatarSize * 1.3f)
-        ) {
+        val avatarBlock: @Composable () -> Unit = {
             Box(
-                Modifier
-                    .size(avatarSize * 1.25f)
-                    .graphicsLayer {
-                        scaleX = pulseScale2()
-                        scaleY = pulseScale2()
-                        rotationZ = -spin
-                    }
-                    .background(
-                        colors.surfaceContainerHighest.copy(alpha = 0.55f),
-                        MaterialShapes.Cookie9Sided.toShape()
-                    )
-            )
-            Box(
-                Modifier
-                    .size(avatarSize * 1.12f)
-                    .graphicsLayer {
-                        scaleX = pulseScale1()
-                        scaleY = pulseScale1()
-                        rotationZ = spin
-                    }
-                    .background(
-                        colors.primaryContainer.copy(alpha = 0.09f),
-                        MaterialShapes.Cookie12Sided.toShape()
-                    )
-            )
-            Box {
-                Avatar(
-                    firstLetter = callUiState.displayName?.firstOrNull(),
-                    photo = callUiState.photo,
-                    size = avatarSize
-                )
-                val statusColor by animateColorAsState(
-                    if (callUiState.isHolding) colors.error else colors.tertiary
-                )
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = callUiState.isHolding || callUiState.isMuted,
-                    enter = scaleIn(bouncySpec()) + fadeIn(),
-                    exit = scaleOut(bouncySpec()) + fadeOut(),
-                    modifier = Modifier.align(Alignment.BottomEnd)
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .background(statusColor, MaterialShapes.Sunny.toShape())
-                    ) {
-                        Icon(
-                            painter = painterResource(
-                                if (callUiState.isHolding) R.drawable.pause_filled else R.drawable.mic_off
-                            ),
-                            contentDescription = null,
-                            tint = contentColorFor(statusColor),
-                            modifier = Modifier.size(20.dp)
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(avatarSize * 1.3f)
+            ) {
+                Box(
+                    Modifier
+                        .size(avatarSize * 1.25f)
+                        .graphicsLayer {
+                            scaleX = pulseScale2()
+                            scaleY = pulseScale2()
+                            rotationZ = -spin
+                        }
+                        .background(
+                            colors.surfaceContainerHighest.copy(alpha = 0.55f),
+                            MaterialShapes.Cookie9Sided.toShape()
                         )
+                )
+                Box(
+                    Modifier
+                        .size(avatarSize * 1.12f)
+                        .graphicsLayer {
+                            scaleX = pulseScale1()
+                            scaleY = pulseScale1()
+                            rotationZ = spin
+                        }
+                        .background(
+                            colors.primaryContainer.copy(alpha = 0.09f),
+                            MaterialShapes.Cookie12Sided.toShape()
+                        )
+                )
+                Box {
+                    Avatar(
+                        firstLetter = callUiState.displayName?.firstOrNull(),
+                        photo = callUiState.photo,
+                        size = avatarSize
+                    )
+                    val statusColor by animateColorAsState(
+                        if (callUiState.isHolding) colors.error else colors.tertiary
+                    )
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = callUiState.isHolding || callUiState.isMuted,
+                        enter = scaleIn(bouncySpec()) + fadeIn(),
+                        exit = scaleOut(bouncySpec()) + fadeOut(),
+                        modifier = Modifier.align(Alignment.BottomEnd)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .background(statusColor, MaterialShapes.Sunny.toShape())
+                        ) {
+                            Icon(
+                                painter = painterResource(
+                                    if (callUiState.isHolding) R.drawable.pause_filled else R.drawable.mic_off
+                                ),
+                                contentDescription = null,
+                                tint = contentColorFor(statusColor),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
         }
-
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = callUiState.displayName ?: callUiState.number.ifBlank { stringResource(R.string.unknown) },
-            maxLines = 1,
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.displaySmallEmphasized,
-            color = colors.onSurface,
-            modifier = Modifier
-                .fillMaxWidth()
-                .basicMarquee()
-        )
-        AnimatedVisibility(
-            visible = callUiState.displayName != null && callUiState.number.isNotBlank(),
-            enter = fadeIn(),
-            exit = fadeOut()
-        ) {
+        val nameBlock: @Composable () -> Unit = {
             Text(
-                text = callUiState.number,
-                style = MaterialTheme.typography.titleLargeEmphasized,
-                color = colors.secondary,
-                textAlign = TextAlign.Center,
+                text = callUiState.displayName ?: callUiState.number.ifBlank { stringResource(R.string.unknown) },
                 maxLines = 1,
-                modifier = Modifier.basicMarquee()
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.displaySmallEmphasized,
+                color = colors.onSurface,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .basicMarquee()
             )
+            AnimatedVisibility(
+                visible = callUiState.displayName != null && callUiState.number.isNotBlank(),
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Text(
+                    text = numberType?.let { "$it · ${callUiState.number}" } ?: callUiState.number,
+                    style = MaterialTheme.typography.titleLargeEmphasized,
+                    color = colors.secondary,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.basicMarquee()
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            CallStatusPill(callUiState)
+            AnimatedVisibility(
+                visible = callUiState.isHdAudio || callUiState.isWifiCall,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                CallQualityIcons(
+                    isHdAudio = callUiState.isHdAudio,
+                    isWifiCall = callUiState.isWifiCall,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            }
         }
-        Spacer(Modifier.height(16.dp))
-        CallStatusPill(callUiState)
-        AnimatedVisibility(
-            visible = callUiState.isHdAudio || callUiState.isWifiCall,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
-        ) {
-            CallQualityIcons(
-                isHdAudio = callUiState.isHdAudio,
-                isWifiCall = callUiState.isWifiCall,
-                modifier = Modifier.padding(top = 12.dp)
-            )
+
+        if (isRinging) {
+            // Incoming: who's calling first, then the picture and a way to answer by text
+            nameBlock()
+            Spacer(Modifier.height(32.dp))
+            avatarBlock()
+            AnimatedVisibility(
+                visible = callUiState.otherCall == null && callUiState.number.isNotBlank(),
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Surface(
+                    onClick = { onCallAction(CallAction.DeclineWithMessage) },
+                    shape = CircleShape,
+                    color = colors.surfaceContainerLowest,
+                    contentColor = colors.onSurface,
+                    shadowElevation = 1.dp,
+                    modifier = Modifier.padding(top = 32.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.message_rounded),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.message),
+                            style = MaterialTheme.typography.labelLargeEmphasized
+                        )
+                    }
+                }
+            }
+        } else {
+            avatarBlock()
+            Spacer(Modifier.height(20.dp))
+            nameBlock()
         }
         AnimatedVisibility(
             visible = callUiState.conferenceParticipants.isNotEmpty() &&
@@ -464,6 +522,22 @@ private fun ConferenceParticipants(
             }
         }
     }
+}
+
+private fun Context.phoneTypeLabel(number: String): String? = try {
+    contentResolver.query(
+        Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
+        arrayOf(PhoneLookup.TYPE, PhoneLookup.LABEL),
+        null,
+        null,
+        null
+    )?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            Phone.getTypeLabel(resources, cursor.getInt(0), cursor.getString(1)).toString()
+        } else null
+    }
+} catch (_: Exception) {
+    null
 }
 
 @Composable

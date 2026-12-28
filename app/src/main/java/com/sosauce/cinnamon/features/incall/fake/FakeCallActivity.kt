@@ -107,7 +107,7 @@ class FakeCallActivity : ComponentActivity() {
                     onCallAction = { action ->
                         when (action) {
                             is CallAction.AnswerCall -> answer()
-                            is CallAction.DeclineCall, is CallAction.HangUp -> hangUp()
+                            is CallAction.DeclineCall, is CallAction.DeclineWithMessage, is CallAction.HangUp -> hangUp()
                             is CallAction.ToggleMute -> muted = action.mute
                             is CallAction.ToggleHold -> holding = !holding
                             is CallAction.SwitchAudioTarget -> onSpeaker =
