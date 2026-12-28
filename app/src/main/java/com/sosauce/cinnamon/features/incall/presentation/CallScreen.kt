@@ -9,7 +9,12 @@ import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.PhoneLookup
 import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -57,6 +62,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -84,13 +90,15 @@ import com.skydoves.cloudy.cloudy
 import com.sosauce.cinnamon.R
 import com.sosauce.cinnamon.core.datastore.rememberIsLandscape
 import com.sosauce.cinnamon.core.ui.CinnamonTheme
-import com.sosauce.cinnamon.core.ui.barsContentTransform
 import com.sosauce.cinnamon.core.ui.components.DefaultContactIcon
 import com.sosauce.cinnamon.core.ui.components.text.AnimatedTime
 import com.sosauce.cinnamon.features.incall.AudioRoute
 import com.sosauce.cinnamon.features.incall.presentation.components.CallBottomBar
 import com.sosauce.cinnamon.features.incall.presentation.components.CallQualityIcons
+import com.sosauce.cinnamon.features.incall.presentation.components.CallTransition
 import com.sosauce.cinnamon.features.incall.presentation.components.IncomingBottomBar
+import com.sosauce.cinnamon.features.incall.presentation.components.LocalCallTransition
+import com.sosauce.cinnamon.features.incall.presentation.components.callSharedBounds
 import com.sosauce.nekobites.animations.bouncySpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -140,11 +148,50 @@ fun CallScreen(
         }
     }
 
+    val context = LocalContext.current
+    // "Mobile", "Work"… as saved in the contact, shown next to the number
+    val numberType by produceState<String?>(null, callUiState.number, callUiState.displayName) {
+        value = if (callUiState.displayName != null && callUiState.number.isNotBlank()) {
+            withContext(Dispatchers.IO) { context.phoneTypeLabel(callUiState.number) }
+        } else null
+    }
+
+    SharedTransitionLayout {
+    val sharedScope = this
+    // Answering morphs the ringing screen into the call screen: shared pieces fly, the rest fades
+    val callContentTransform: AnimatedContentTransitionScope<Boolean>.() -> ContentTransform = {
+        (fadeIn(tween(380, delayMillis = 220)) togetherWith fadeOut(tween(250)))
+            .using(SizeTransform(clip = false))
+    }
+    val callerInfo: @Composable (Dp, Modifier) -> Unit = { size, infoModifier ->
+        AnimatedContent(
+            targetState = isRinging,
+            transitionSpec = callContentTransform,
+            modifier = infoModifier
+        ) { ringing ->
+            CompositionLocalProvider(LocalCallTransition provides CallTransition(sharedScope, this)) {
+                CallerInfo(
+                    callUiState = callUiState,
+                    ringingLayout = ringing,
+                    numberType = numberType,
+                    onCallAction = onCallAction,
+                    avatarSize = size,
+                    pulseScale1 = { pulseScale1.value },
+                    pulseScale2 = { pulseScale2.value },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
     val bottomControls: @Composable () -> Unit = {
         AnimatedContent(
             targetState = isRinging,
-            transitionSpec = { barsContentTransform }
+            transitionSpec = {
+                // The controls bring their own entrance; the ringing bar fades while its track morphs
+                (EnterTransition.None togetherWith fadeOut(tween(250))).using(SizeTransform(clip = false))
+            }
         ) { ringing ->
+          CompositionLocalProvider(LocalCallTransition provides CallTransition(sharedScope, this)) {
             if (ringing) {
                 IncomingBottomBar(
                     onCallAction = onCallAction,
@@ -157,6 +204,7 @@ fun CallScreen(
                     scratchpad = scratchpad
                 )
             }
+          }
         }
     }
 
@@ -187,13 +235,9 @@ fun CallScreen(
                         .fillMaxSize()
                         .padding(paddingValues)
                 ) {
-                    CallerInfo(
-                        callUiState = callUiState,
-                        onCallAction = onCallAction,
-                        avatarSize = 120.dp,
-                        pulseScale1 = { pulseScale1.value },
-                        pulseScale2 = { pulseScale2.value },
-                        modifier = Modifier
+                    callerInfo(
+                        120.dp,
+                        Modifier
                             .weight(1f)
                             .verticalScroll(rememberScrollState())
                             .padding(16.dp)
@@ -209,13 +253,9 @@ fun CallScreen(
                     }
                 }
             } else {
-                CallerInfo(
-                    callUiState = callUiState,
-                    onCallAction = onCallAction,
-                    avatarSize = 184.dp,
-                    pulseScale1 = { pulseScale1.value },
-                    pulseScale2 = { pulseScale2.value },
-                    modifier = Modifier
+                callerInfo(
+                    184.dp,
+                    Modifier
                         .padding(paddingValues)
                         // A conference's participants can make it taller than the screen
                         .verticalScroll(rememberScrollState())
@@ -226,12 +266,15 @@ fun CallScreen(
             }
         }
     }
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CallerInfo(
     callUiState: CallingState,
+    ringingLayout: Boolean, // the layout to show, which may lag behind the call's state while it animates
+    numberType: String?,
     onCallAction: (CallAction) -> Unit,
     avatarSize: Dp,
     pulseScale1: () -> Float,
@@ -239,14 +282,7 @@ private fun CallerInfo(
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
-    val context = LocalContext.current
-    val isRinging = callUiState.callState == CallUiState.RINGING
-    // "Mobile", "Work"… as saved in the contact, shown next to the number
-    val numberType by produceState<String?>(null, callUiState.number, callUiState.displayName) {
-        value = if (callUiState.displayName != null && callUiState.number.isNotBlank()) {
-            withContext(Dispatchers.IO) { context.phoneTypeLabel(callUiState.number) }
-        } else null
-    }
+    val isRinging = ringingLayout
     val transition = rememberInfiniteTransition()
     val spin by transition.animateFloat(
         initialValue = 0f,
@@ -274,7 +310,9 @@ private fun CallerInfo(
         val avatarBlock: @Composable () -> Unit = {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(avatarSize * 1.3f)
+                modifier = Modifier
+                    .callSharedBounds("caller_avatar")
+                    .size(avatarSize * 1.3f)
             ) {
                 Box(
                     Modifier
@@ -345,6 +383,7 @@ private fun CallerInfo(
                 color = colors.onSurface,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .callSharedBounds("caller_name")
                     .basicMarquee()
             )
             AnimatedVisibility(
@@ -358,7 +397,9 @@ private fun CallerInfo(
                     color = colors.secondary,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
-                    modifier = Modifier.basicMarquee()
+                    modifier = Modifier
+                        .callSharedBounds("caller_number")
+                        .basicMarquee()
                 )
             }
             Spacer(Modifier.height(16.dp))

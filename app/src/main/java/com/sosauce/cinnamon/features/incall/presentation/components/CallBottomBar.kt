@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -67,6 +68,7 @@ import com.sosauce.cinnamon.features.incall.presentation.CallUiState
 import com.sosauce.cinnamon.features.incall.presentation.CallingState
 import com.sosauce.cinnamon.features.incall.presentation.DialerPaneContent
 import com.sosauce.nekobites.animations.bouncySpec
+import kotlin.math.abs
 
 @Composable
 fun CallBottomBar(
@@ -167,7 +169,9 @@ fun CallBottomBar(
     ) {
         AnimatedVisibility(
             visible = !isEnded,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .callPopIn(750)
         ) {
             ToggleButton(
                 checked = paneContent == DialerPaneContent.SCRATCHPAD,
@@ -241,7 +245,9 @@ fun CallBottomBar(
         Surface(
             shape = RoundedCornerShape(32.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .callGrowFromBottom(200)
+                .fillMaxWidth()
         ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -278,6 +284,7 @@ fun CallBottomBar(
                                     ),
                                     contentPadding = PaddingValues(4.dp),
                                     modifier = Modifier
+                                        .callPopIn(400 + abs(index * 2 - actions.lastIndex) * 60)
                                         .weight(1f)
                                         .height(76.dp)
                                         .animateWidth(interactionSources[index])
@@ -326,13 +333,16 @@ fun CallBottomBar(
                     ),
                     contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MediumContainerHeight),
                     modifier = Modifier
+                        .callSharedBounds(HANG_UP_PILL_KEY, CircleShape)
                         .fillMaxWidth()
                         .height(64.dp)
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.hang_up_filled),
                         contentDescription = null,
-                        modifier = Modifier.size(ButtonDefaults.MediumIconSize)
+                        modifier = Modifier
+                            .callSharedElement(HANDSET_KEY)
+                            .size(ButtonDefaults.MediumIconSize)
                     )
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     AnimatedContent(

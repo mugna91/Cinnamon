@@ -224,6 +224,8 @@ fun SwipeToRespondBar(
 
             Box(
                 modifier = Modifier
+                    // Once answered, the track becomes the call's hang up pill
+                    .callSharedBounds(HANG_UP_PILL_KEY, CircleShape)
                     .fillMaxWidth()
                     .height(ThumbSize + BarPadding * 2)
                     .semantics {
@@ -324,6 +326,8 @@ fun SwipeToRespondBar(
                         painter = painterResource(R.drawable.phone_filled),
                         contentDescription = null,
                         modifier = Modifier
+                            // …and the handset becomes the pill's icon
+                            .callSharedElement(HANDSET_KEY)
                             .size(32.dp)
                             .graphicsLayer {
                                 // Lifted towards answer, put down to hang up
