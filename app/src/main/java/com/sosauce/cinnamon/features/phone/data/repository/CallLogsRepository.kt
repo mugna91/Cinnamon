@@ -9,6 +9,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.provider.CallLog
 import android.provider.ContactsContract
+import android.telecom.TelecomManager
 import android.telephony.PhoneNumberUtils
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastMap
@@ -432,6 +433,28 @@ class CallLogsRepository(
         .replace("\\", "\\\\")
         .replace("%", "\\%")
         .replace("_", "\\_")
+
+    /**
+     * Marks the missed calls as seen, like Google's dialer does when its call log is opened.
+     * Telecom reposts its missed call notification after a reboot for every missed call still flagged new.
+     */
+    suspend fun markMissedCallsSeen() = withContext(Dispatchers.IO) {
+        try {
+            context.contentResolver.update(
+                CallLog.Calls.CONTENT_URI,
+                ContentValues().apply {
+                    put(CallLog.Calls.NEW, 0)
+                    put(CallLog.Calls.IS_READ, 1)
+                },
+                "${CallLog.Calls.TYPE} = ${CallLog.Calls.MISSED_TYPE} AND " +
+                        "(${CallLog.Calls.NEW} = 1 OR ${CallLog.Calls.IS_READ} = 0 OR ${CallLog.Calls.IS_READ} IS NULL)",
+                null
+            )
+            // Only the default dialer may clear it
+            context.getSystemService(TelecomManager::class.java)?.cancelMissedCallsNotification()
+        } catch (_: Exception) {
+        }
+    }
 
     suspend fun deleteCallLog(ids: List<Long>) = withContext(Dispatchers.IO) {
 

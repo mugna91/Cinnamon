@@ -239,6 +239,7 @@ class CallLogsViewModel(
             is CallLogsAction.ChangeAdvancedFilter -> advancedFilter.value = action.filter
             is CallLogsAction.ChangeSort -> Unit
             is CallLogsAction.DefaultDialerChanged -> isDefaultDialer.value = action.isDefault
+            is CallLogsAction.MarkMissedCallsSeen -> viewModelScope.launch { callLogsRepository.markMissedCallsSeen() }
             is CallLogsAction.DeleteLogs -> viewModelScope.launch(Dispatchers.IO) {
                 callLogsRepository.deleteCallLog(action.ids)
                 groupedCalls.update { calls -> calls?.filterNot { it.id in action.ids }?.ifEmpty { null } }
@@ -350,6 +351,7 @@ sealed interface CallLogsAction {
     data class ShowGroupedCalls(val startRow: Int, val count: Int) : CallLogsAction
     data object DismissGroupedCalls : CallLogsAction
     data class DefaultDialerChanged(val isDefault: Boolean) : CallLogsAction
+    data object MarkMissedCallsSeen : CallLogsAction // the call log was looked at
     data class CallNumber(val number: String, val trigger: CallTrigger = CallTrigger.EXPLICIT) : CallLogsAction
     data class PickSim(val sim: SimChoice) : CallLogsAction
     data object DismissSimPicker : CallLogsAction

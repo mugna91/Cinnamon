@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemContentType
@@ -93,6 +94,11 @@ fun SharedTransitionScope.CallLogsScreen(
 
     LaunchedEffect(isDefaultDialer) {
         onHandleCallLogsActions(CallLogsAction.DefaultDialerChanged(isDefaultDialer))
+    }
+    // Seeing the call log counts as seeing the missed calls, so their notification doesn't come back
+    LifecycleResumeEffect(isDefaultDialer) {
+        if (isDefaultDialer) onHandleCallLogsActions(CallLogsAction.MarkMissedCallsSeen)
+        onPauseOrDispose { }
     }
 
     state.groupedCalls?.let { calls ->
